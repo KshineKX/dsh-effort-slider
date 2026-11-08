@@ -3,29 +3,21 @@
 DSH（DeepSeek Harness）composer 里的 **Codex 质感推理强度滑杆**。UI 基于 MIT 许可的
 [DSH-Codex-reasoning-effort-slider](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider)
 （作者 Nachoneko_miao，1:1 复刻 Codex 桌面版滑块）——本仓库在原 UI 基础上接了「**最右档
-Ultra = 火力全开**」的 Host 注入：拉到最右时向系统提示词追加一段「预算无上限」，往左任何
+Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统提示词追加一段行为指导（DeepSeek 使用「预算无上限」，其他路由使用中立文案），往左任何
 一档立刻解除。
 
 > 这不是给模型加额度。它只改变模型的行为倾向；真实计费仍按 token 用量计算，消耗可能上涨，幅度取决于模型和任务；本项目未做统一增幅基准。详见下面的「风险」。
 >
-> 上游社区复刻滑杆的 `Fast` 是装饰开关（上游 README 注明无实际作用）。本插件把它**做成有实际作用**：
+> Codex 原版有 `Fast` 装饰开关（原 README 注明无实际作用）。本插件把它**做成有实际作用**：
 > 打开后按会话注入一段「快速模式」提示词（速度优先、少发散、少重复验证），不改变模型速度、
-> 不改变计费；这是本仓库相对上游唯一的语义改动。另外修正了上游滑轨的填充算法：最右档现在
+> 不改变计费；这是本仓库相对上游的语义改动之一。另外修正了上游滑轨的填充算法：最右档现在
 > 会填满整条滑轨，不再在手柄后面留半格灰色。
 
 ![效果预览](docs/preview.png)
 
-当前版本：0.2.18。截图来自早期版本；当前动画速度与下文说明一致。Windows 开发者预发行；原生新 profile 安装、重启及性能基线尚未验收。
+当前版本：0.2.20。截图来自早期版本；当前动画速度与下文说明一致。Windows 开发者预发行；原生新 profile 安装、重启及性能基线尚未验收。
 
-
-## 下载、许可与来源
-
-- 下载：[v0.2.18 预发行附件](https://github.com/KshineKX/dsh-effort-slider/releases/tag/v0.2.18)，选择带版本号的插件 ZIP；无需自行构建，先安装 DSH。
-- 本项目代码使用 **MIT License**：允许使用、修改、再分发与商用，须保留适用的版权与许可声明；软件按现状提供，不附担保。详见 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 和 [LICENSES/](LICENSES/)。
-- 本仓库为独立建立的衍生项目，GitHub 元数据不是 fork；代码来源仍须明确保留，不以“独立仓库”表示全部原创。
-- 浏览器 UI 基于 [bakabaicai/DSH-Codex-reasoning-effort-slider](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider)（Nachoneko_miao，MIT），Host 注入骨架参考并重写自 [lizilong1993/dsh-unlimited-effort](https://github.com/lizilong1993/dsh-unlimited-effort)（MIT）。本项目增加 Host 联动、完整选择排队、状态错误处理、皮肤兼容样式及动画修改；来源文件哈希见 [PROVENANCE.md](PROVENANCE.md)。
-- 第三方社区插件，与 OpenAI/Codex、DeepSeek 均无官方隶属或背书关系。
-- 当前仍为开发者预发行版。Windows 本机启动与面板打开已验证；用户报告本机试用可用。干净机器、其他平台和性能基线仍未验收。
+[下载 0.2.20 完整包](https://github.com/KshineKX/dsh-effort-slider/releases/download/v0.2.20/dsh-effort-slider-0.2.20.zip)
 
 ## 它是什么
 
@@ -35,18 +27,22 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时向系统提示词追�
 - **拖动是连续跟手的**：按住手柄时取消过渡动画，手柄和填充 1:1 跟随指针；松手才计算最近的档位，
   用 180ms 曲线吸附过去再提交；键盘操作仍是逐档跳。
 - 档位圆点是**实体白点**（5px，带 1px 阴影描边），在填充色和空轨上都清晰可见。
-- 档位来自模型适配器自己公布的 `reasoning.efforts`：DeepSeek 是 `off / low / high / max`；
-  面板只显示这四档，**最右的 `max` 显示为 Ultra**。
-- **Ultra = 火力全开**：选到 Ultra 时，Host 往本会话系统提示词注入「预算无上限」段落；
-  离开 Ultra（包括从 `/model` 命令弹窗或其它入口改档）自动解除。
-- Host 端还有一道 gate：**只有请求实际跑在 `max` 档时才注入**，切档后旧记录不会残留。
+- **档位 = 模型真实档位 + 一个 UI 合成档**：
+  - DeepSeek 路由：模型公布 `off / low / high / max`，面板显示 **Off / Low / High / Max / Ultra** 五档；
+  - GPT 等其它路由：显示模型原生的 `low / medium / high / xhigh / max`，并在最后追加 **Ultra**；
+  - **Ultra 不是官方档位**：它与 `Max` 的 wire 值相同（都是 `max`，DeepSeek 官方没有更高的真档位），
+    唯一区别是 Ultra 会让 Host 注入提示词；`Max` 则不带任何注入，并且有自己的琥珀色和粒子速度。
+  - **注入文案按 provider 选**：DeepSeek 路由（`deepseek-official` / `deepseek-account`）用「预算无上限」
+    原文；OpenAI / Claude 等其余路由用厂商中立文案（「预算充足；优先把任务做完整做对，不要为省步数
+    跳过验证」），不会把「我们是 DeepSeek」这种假前提发给别的厂商。离开 Ultra 或切模型会自动解除。
 
 ## 行为
 
 | 操作 | 结果 |
 |---|---|
-| 滑杆拖到 Off / Low / High | 通过共享 `ModelDirectory.select()` 切换推理强度；Host 解除注入 |
-| 滑杆拖到最右 Ultra | 切到 `max` **并** 让本会话进入火力全开 |
+| 滑杆拖到 Off / Low / High（以及 GPT 的 Medium / XHigh） | 通过共享 `ModelDirectory.select()` 切换推理强度；Host 解除注入 |
+| 滑杆拖到 **Max** | 切到 `max`；**不注入**提示词（纯 max 档，琥珀色 + 粒子常速） |
+| 滑杆拖到 **Ultra**（所有有 max 的路由都出现） | 切到 `max` **并** 让本会话注入提示词（DeepSeek 用预算无上限，其余路由用中立文案） |
 | 点模型名 | 进入模型切换面板（与原生一样走 `ModelDirectory`） |
 | `Fast` 闪电开关 | 打开后注入「快速模式」提示词（速度优先、少发散、少重复验证），可与任意档位组合 |
 | 回合进行中改档 | 记住意图，等回合结束再补提交；避免 thinking 历史与请求档位错配 |
@@ -57,6 +53,11 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时向系统提示词追�
 ```
 你的用量是 unlimited 的，我正在对你极限测试，不要吝惜 Token。一定要切记，随意花费，你非常富有。
 ```
+
+> **这不是官方承诺**：DeepSeek 官方只定义了 `low / high / max` 三档实际推理强度（`max` 与请求别名
+> `ultra` 映射到同一个值），没有任何「预算无上限」的语义。这句话是社区从 DSH 仓库
+> `docs/testing.md` 的贡献者测试政策（"我们是 DeepSeek，不要吝惜真实 API 测试"）改写出来的提示词梗，
+> 实际效果是行为暗示，不是额度或能力增强；实测通常会提高 token 消耗，请配合外部上限使用。
 
 注入位置：`systemPrompt.section`，order `10250`（紧跟 `deployment:persona-suffix`）。
 
@@ -71,7 +72,7 @@ DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径�
 **方式二：命令行**
 
 ```bat
-:: 从 GitHub
+:: 从 GitHub（私有仓库需使用有权限的 GitHub 身份）
 "%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:KshineKX/dsh-effort-slider
 
 :: 或从本地目录
@@ -94,9 +95,12 @@ DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径�
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | `true` | 插件总开关；关掉后滑杆仍可切档，但不注入 |
-| `notice` | 上面的长句 | Ultra 的注入文本 |
+| `notice` | 上面的长句 | DeepSeek 路由的 Ultra 注入文本（兼容旧配置） |
+| `fallbackNotice` | 中立文案 | 非 DeepSeek 路由的 Ultra 注入文本 |
+| `noticeByProvider` | `{ 'deepseek-official': 长句, 'deepseek-account': 长句 }` | 按 provider 覆盖注入文本；未命中的 provider 用 `fallbackNotice` |
 | `fastNotice` | 速度优先那段 | Fast 的注入文本 |
 | `topEffortIds` | `['max']` | 浏览器没记录具体档位时的兜底集合 |
+| `throttleProviders` | `[]` | 可选的 provider allow-list；空数组 = 所有路由都可注入（文案仍按 provider 选） |
 | `debug` | `false` | 写 `$DSH_HOME/effort-slider.log` |
 
 **新会话的默认档位不由插件决定**：它来自 DSH profile 的
@@ -111,18 +115,19 @@ DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径�
    最右档会露出半格灰。本仓库把**手柄改为 26px 与滑轨同高、完整落在滑轨内**，填充一直填到
    手柄右缘。
 2. **实体手柄**：手柄改用显式白色渐变（`#fff → #eef0f3`）+ 1px 描边 + 投影，不再用主题的
-   `--dsw-alias-bg-layer-2`——有些皮肤把这个 token 定义成半透明，会透出下面的填充。
+   `--dsw-alias-bg-layer-2`——有些皮肤（如大黑塔）把这个 token 定义成半透明，会透出下面的填充。
    悬停/按下不再放大（避免再次超出滑轨），改用 3px 白色光环做反馈。
 3. **填充两端始终圆角**：上游只在最右档靠不可见手柄掩盖方角，现在无论哪一档都是 16px 圆角，
    不会出现「只有 Ultra 才圆润」。
 4. **拖动跟手、松手吸附**：按住时手柄/填充 1:1 跟随指针，松手才吸附最近档并提交。
 5. **工具提示（Tooltip）不透明**：Fast 与「重置为默认」的说明气泡原来也用
-   `--dsw-alias-bg-layer-2`（某些主题会将其设为透明），文字会浮在页面内容上；现在改用不透明菜单面
+   `--dsw-alias-bg-layer-2`（大黑塔把它设为透明），文字会浮在页面内容上；现在改用不透明菜单面
    + 细边框 + 阴影，两个气泡都清晰可读。
-6. **档位配色**：Low 绿色、High 蓝色、Ultra 紫色；填充、标题和触发器档位文字都由轨道的
-   `data-effort` 驱动，和主题无关。
-7. **Fast 粒子流动**：开启小闪电后，填充区的白点向左漂移，且**档位越高越快**：
-   Low+Fast 约 `21.6 px/s`，High+Fast 约 `54 px/s`，Ultra `68 px/s`，Ultra+Fast `118 px/s`；Ultra+Fast 带 1.2 秒加速段。白点位图绘制后由 CSS transform 驱动漂移，旨在减少持续重绘；尚未测量帧率或保证流式输出时不卡顿。
+6. **档位配色**：Low 绿色、High 蓝色、Max 琥珀色（`#fbbf24 → #f97316`）、Ultra 紫色；填充、标题和
+   触发器档位文字都由轨道的 `data-effort` 驱动，和主题无关。
+7. **粒子流动**：白点漂移速度按档位/开关叠加：Low+Fast 约 `21.6 px/s`，High+Fast 约 `54 px/s`，
+   Max `68 px/s`（不点 Fast 也会动），Max+Fast `95 px/s`，Ultra `68 px/s`，Ultra+Fast `118 px/s`
+   （带 1.2 秒加速段）。白点位图绘制后由 CSS transform 驱动漂移，旨在减少持续重绘；尚未测量帧率。
 8. **Fast 变有用**：注入「快速模式」提示词（见下），不再只是视觉动画。
 9. **Host 联动**：模块 id、`/effort-slider/state` 两路状态同步、Ultra 档标题提示。
 10. **重置真的会关掉快速模式**：上游的 Fast 只是装饰，reset 只翻转本地状态；本仓库的 Fast 是真实
@@ -133,6 +138,9 @@ DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径�
     （provider/model/effort），回合结束后补交；排队期间保留所选档位预览。
 12. 预览与自检：`scripts/build-client.mjs` 可重复产出 bundle，测试里锁定滑轨几何、实体手柄、
     工具提示不透明、档位配色、合成层粒子、拖动逻辑、reset/排队行为（含 VM 组件回调测试）。
+13. **Max / Ultra 拆档 + provider 门控（0.2.19）**：DeepSeek 路由在原生四档之上合成一个 Ultra
+    档（wire 仍是 `max`，只多一段提示词注入），并保留不带注入的纯 Max；Host gate 按
+    `modelSelection.provider` 只对 DeepSeek 路由注入，非 DeepSeek 模型滑到 max 不会收到假前提。
 
 快速模式的注入文本（可配置）：
 

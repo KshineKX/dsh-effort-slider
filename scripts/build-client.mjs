@@ -70,7 +70,7 @@ patch(
 )
 
 // The knob must read as a solid physical puck. The theme token it used
-// (--dsw-alias-bg-layer-2) is translucent in some skins, which let
+// (--dsw-alias-bg-layer-2) is translucent in some skins (e.g. Herta), which let
 // the fill show through; an explicit white puck is opaque in every theme.
 patch(
   'opaque knob',
@@ -95,11 +95,34 @@ patch(
   '.dsh-codex-reasoning-effort-slider-fill{background:#3988f6;overflow:hidden}',
   '.dsh-codex-reasoning-effort-slider-fill{background:#3988f6;overflow:hidden}' +
     '.dsh-codex-reasoning-effort-slider-rail[data-effort="low"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#34d399 0%,#22c55e 100%)}' +
+    '.dsh-codex-reasoning-effort-slider-rail[data-effort="medium"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#2dd4bf 0%,#0d9488 100%)}' +
     '.dsh-codex-reasoning-effort-slider-rail[data-effort="high"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#60a5fa 0%,#3988f6 100%)}' +
+    '.dsh-codex-reasoning-effort-slider-rail[data-effort="xhigh"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#a78bfa 0%,#7c3aed 100%)}' +
     '.dsh-codex-reasoning-effort-slider-popup[data-effort="low"] .dsh-codex-reasoning-effort-slider-heading{color:#22c55e}' +
+    '.dsh-codex-reasoning-effort-slider-popup[data-effort="medium"] .dsh-codex-reasoning-effort-slider-heading{color:#0d9488}' +
     '.dsh-codex-reasoning-effort-slider-popup[data-effort="high"] .dsh-codex-reasoning-effort-slider-heading{color:#3989e9}' +
+    '.dsh-codex-reasoning-effort-slider-popup[data-effort="xhigh"] .dsh-codex-reasoning-effort-slider-heading{color:#7c3aed}' +
     '.dsh-codex-reasoning-effort-slider-trigger[data-effort="low"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#22c55e}' +
-    '.dsh-codex-reasoning-effort-slider-trigger[data-effort="high"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#3989e9}',
+    '.dsh-codex-reasoning-effort-slider-trigger[data-effort="medium"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#0d9488}' +
+    '.dsh-codex-reasoning-effort-slider-trigger[data-effort="high"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#3989e9}' +
+    '.dsh-codex-reasoning-effort-slider-trigger[data-effort="xhigh"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#7c3aed}',
+)
+
+// Wire the two intermediate native levels every OpenAI reasoning model in the
+// pi-ai catalog publishes (low/medium/high/xhigh/max) into the slider. The
+// upstream replica only knows off/low/high/max, so medium and xhigh were
+// filtered out before they reached the rail. DeepSeek publishes
+// off/low/high/max and keeps all four stops: the extra ids simply never occur
+// on that route.
+patch(
+  'extended effort labels',
+  "const labels = { off: 'Off', low: 'Low', high: 'High', max: 'Ultra' };",
+  "const labels = { off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max', ultra: 'Ultra' };",
+)
+patch(
+  'extended effort order',
+  "const order = ['off', 'low', 'high', 'max'];",
+  "const order = ['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];",
 )
 
 patch(
@@ -128,7 +151,7 @@ patch(
 )
 
 // Same trap as the knob: the tooltip background was the theme token
-// --dsw-alias-bg-layer-2, which some skins set to transparent. The help
+// --dsw-alias-bg-layer-2, which some skins (Herta) set to transparent. The help
 // text then floats over the page. Use an opaque menu surface + hairline border
 // so both the Fast and Reset tooltips stay readable in every theme.
 patch(
@@ -889,5 +912,213 @@ patch("reset shares Fast sequence", "const targetSession = sessionId;\n         
 { const before = "if (sessionId !== targetSession) return;"; if (source.split(before).length - 1 !== 2) throw new Error("reset reply identity anchor count"); source = source.split(before).join("if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;"); }
 { const before = "if (seq !== fastWriteSeqRef.current || sessionId !== targetSession) return;"; if (source.split(before).length - 1 !== 2) throw new Error("toggle reply identity anchor count"); source = source.split(before).join("if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;"); }
 patch("invalidate Fast responses on session cleanup", "        stopDeferTimer();\n        pendingRef.current = null;", "        stopDeferTimer();\n        pendingRef.current = null;\n        fastWriteSeqRef.current += 1;")
+// ---- 0.2.19: Max 与 Ultra 拆成两档；Ultra = max + 预算提示词 ----
+// DeepSeek 官方档位只有 low/high/max（thinking off 之外），没有比 max 更高的真档位。
+// 这里在 UI 上合成一个 Ultra 档：wire 值仍是 max，区别只在它会让 Host 注入提示词；
+// 同时保留纯 max 档，让用户可以选择「要 max 但不要提示词」。两个档位只在 DeepSeek
+// 路由上出现（GPT 等路由保持原生档位，Host 端另有 provider 门控）。
+patch(
+  'armed state',
+  '      const [busy, setBusy] = useState(false);',
+  `      const [busy, setBusy] = useState(false);
+      // Ultra 是 UI 合成档：wire 值仍是 max，armed 决定 Host 是否注入预算提示词。
+      const [armed, setArmed] = useState(false);`,
+)
+
+patch(
+  'synthetic Ultra stop',
+  `      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id))
+        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      const savedEffort = selection?.reasoningEffort || model?.reasoning?.defaultEffort;
+      const displayed = preview || savedEffort;`,
+  `      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id))
+        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      // Ultra = max 之上的合成档：只在 DeepSeek 路由上出现；wire 仍是 max。
+      const ultraCapable = /^deepseek[-_]/.test(selection?.provider || '') && efforts.some(e => e.id === 'max');
+      if (ultraCapable) efforts.push({ id: 'ultra', name: 'Ultra' });
+      const savedEffort = selection?.reasoningEffort || model?.reasoning?.defaultEffort;
+      const armedUltra = ultraCapable && armed === true && savedEffort === 'max';
+      const displayed = preview || (armedUltra ? 'ultra' : savedEffort);`,
+)
+
+patch(
+  'ultra styling follows the synthetic stop',
+  "      const ultra = displayed === 'max';",
+  "      const ultra = displayed === 'ultra';",
+)
+
+patch(
+  'throttle reconcile by armed state',
+  `      function syncThrottle(effortId) {
+        if (!sessionId) return;
+        const want = effortId === THROTTLE_EFFORT;
+        const host = hostRef.current;
+        if (host !== undefined && host.enabled === want && (!want || host.topEffortId === THROTTLE_EFFORT)) return;
+        hostRef.current = { ...host, enabled: want, topEffortId: want ? THROTTLE_EFFORT : host ? host.topEffortId : undefined };
+        writeHostState(sessionId, want, want ? THROTTLE_EFFORT : undefined).then(payload => {
+          hostRef.current = { ...hostRef.current, enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined };
+        }).catch(() => { hostRef.current = host; });
+      }
+      syncThrottleRef.current = syncThrottle;`,
+  `      function syncThrottle(want) {
+        if (!sessionId) return;
+        const desired = want === true;
+        const host = hostRef.current;
+        if (host !== undefined && host.enabled === desired) return;
+        hostRef.current = { ...host, enabled: desired, topEffortId: desired ? THROTTLE_EFFORT : host ? host.topEffortId : undefined };
+        writeHostState(sessionId, desired, desired ? THROTTLE_EFFORT : undefined).then(payload => {
+          hostRef.current = { ...hostRef.current, enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined };
+          setArmed(payload.enabled === true);
+        }).catch(() => { hostRef.current = host; });
+      }
+      syncThrottleRef.current = syncThrottle;`,
+)
+
+patch(
+  'armed state drives the host record',
+  `          hostRef.current = { enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined, fast: payload.fast === true };
+          setFast(payload.fast === true);
+          syncThrottleRef.current(savedEffort);
+        }).catch(() => {});
+        return () => { alive = false; };
+      }, [sessionId]);
+      useEffect(() => { syncThrottleRef.current(savedEffort); }, [savedEffort]);`,
+  `          hostRef.current = { enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined, fast: payload.fast === true };
+          setFast(payload.fast === true);
+          setArmed(payload.enabled === true);
+        }).catch(() => {});
+        return () => { alive = false; };
+      }, [sessionId]);
+      // 注入只在「DeepSeek 路由 + 选中 max + 本会话 armed」时装填；选 Max/更低档、
+      // 或切到非 DeepSeek 模型都会自动解除。
+      useEffect(() => {
+        syncThrottleRef.current(armed === true && savedEffort === 'max' && ultraCapable);
+      }, [armed, savedEffort, ultraCapable, sessionId]);
+      useEffect(() => {
+        if (!ultraCapable && armed === true) setArmed(false);
+      }, [ultraCapable, armed]);`,
+)
+
+patch(
+  'ultra activates the burst',
+  `        if (id === 'max' && before !== 'max') enterUltra();
+        else if (id !== 'max') {`,
+  `        if (id === 'ultra' && before !== 'ultra') enterUltra();
+        else if (id !== 'ultra') {`,
+)
+
+patch(
+  'chooseEffort maps Ultra to wire max',
+  `      function chooseEffort(id) {
+        if (!selection || busyRef.current || !efforts.some(e => e.id === id)) return;
+        // 运行中不落盘：先记住完整的意图，回合结束后由轮询补提交。
+        showEffort(id);
+        if (id === savedEffort) {
+          pendingRef.current = null;
+          stopDeferTimer();
+          previewRef.current = null;
+          setPreview(null);
+          return;
+        }
+        void commit({ ...selection, reasoningEffort: id });
+      }`,
+  `      function chooseEffort(id) {
+        if (!selection || busyRef.current || !efforts.some(e => e.id === id)) return;
+        // Ultra 是合成档：wire 值仍是 max，armed 开关决定是否注入提示词。
+        const wire = id === 'ultra' ? 'max' : id;
+        // 运行中不落盘：先记住完整的意图，回合结束后由轮询补提交。
+        showEffort(id);
+        setArmed(id === 'ultra');
+        if (wire === savedEffort) {
+          pendingRef.current = null;
+          stopDeferTimer();
+          previewRef.current = null;
+          setPreview(null);
+          return;
+        }
+        void commit({ ...selection, reasoningEffort: wire });
+      }`,
+)
+
+patch(
+  'model switch disarms Ultra',
+  '        const id = same ? savedEffort : nextModel.reasoning?.defaultEffort;',
+  '        const id = same ? savedEffort : nextModel.reasoning?.defaultEffort;\n        if (!same) setArmed(false);',
+)
+
+patch(
+  'trigger styling follows displayed stop id',
+  "h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${displayed === 'max' ? ' ultra' : ''}`, 'data-effort': displayed || '', ref: triggerRef, disabled,",
+  "h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${displayed === 'ultra' ? ' ultra' : ''}`, 'data-effort': displayed || '', ref: triggerRef, disabled,",
+)
+
+patch(
+  'model link title names the synthetic stop',
+  "title: ultra ? modelName + ' · Ultra = 火力全开（已注入预算无上限）' : modelName",
+  "title: ultra ? modelName + ' · Ultra = max 档 + 预算提示词' : modelName",
+)
+
+// ---- 0.2.20: Ultra on every max-capable route, Max gets its own colour/speed ----
+
+patch(
+  'efforts never duplicate a native ultra stop',
+  `      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id))
+        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));`,
+  `      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id) && e.id !== 'ultra')
+        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));`,
+)
+
+patch(
+  'ultraCapable covers any provider with a max stop',
+  `      // Ultra = max 之上的合成档：只在 DeepSeek 路由上出现；wire 仍是 max。
+      const ultraCapable = /^deepseek[-_]/.test(selection?.provider || '') && efforts.some(e => e.id === 'max');`,
+  `      // Ultra = max 之上的合成档（wire 仍是 max）：任何声明了 max 的路由都显示 Ultra。
+      // 注入哪些文案由 Host 按 provider 选择（DeepSeek 用预算无上限，其余用中立文案）。
+      const ultraCapable = efforts.some(e => e.id === 'max');`,
+)
+
+patch(
+  'Max drifts without Fast and Ultra stays the fastest',
+  `          const targetPx = current.ultra
+            ? (current.fast ? 118 : 68)
+            : current.fast ? 120 * effortSpeed : 0;`,
+  `          const isMax = current.effort === 'max';
+          const targetPx = current.ultra
+            ? (current.fast ? 118 : 68)
+            : isMax ? (current.fast ? 95 : 68)
+            : current.fast ? 120 * effortSpeed : 0;`,
+)
+
+patch(
+  'Max eases over a shorter span than Ultra',
+  '          const span = current.ultra ? 1200 : 600;',
+  '          const span = current.ultra ? 1200 : isMax ? 800 : 600;',
+)
+
+patch(
+  'Max gets its own amber accent and visible sparks',
+  '.dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-sparks{opacity:1}',
+  `.dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-sparks{opacity:1}
+      .dsh-codex-reasoning-effort-slider-popup[data-effort="max"] .dsh-codex-reasoning-effort-slider-sparks{opacity:1}
+      .dsh-codex-reasoning-effort-slider-rail[data-effort="max"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#fbbf24 0%,#f97316 100%)}
+      .dsh-codex-reasoning-effort-slider-popup[data-effort="max"] .dsh-codex-reasoning-effort-slider-heading{color:#f59e0b}
+      .dsh-codex-reasoning-effort-slider-trigger[data-effort="max"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#f59e0b}`,
+)
+
+patch(
+  'reset disarms the synthetic Ultra stop',
+  `                setFast(false);
+                if (targetSession) {`,
+  `                setFast(false);
+                setArmed(false);
+                if (targetSession) {`,
+)
+
+patch(
+  'model link title is provider neutral',
+  "title: ultra ? modelName + ' · Ultra = max 档 + 预算提示词' : modelName",
+  "title: ultra ? modelName + ' · Ultra = max 档 + 提示词' : modelName",
+)
+
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')

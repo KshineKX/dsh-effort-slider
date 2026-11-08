@@ -48,8 +48,8 @@ window.__ModuleLoader__.load({
       loading: 'Loading models', empty: 'No available models', unsupported: 'No reasoning levels for this model',
       retry: 'Retry', busy: 'Switching', failed: 'Selection failed', unavailable: 'Model selection unavailable'
     };
-    const labels = { off: 'Off', low: 'Low', high: 'High', max: 'Ultra' };
-    const order = ['off', 'low', 'high', 'max'];
+    const labels = { off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max', ultra: 'Ultra' };
+    const order = ['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
     const styles = `
       .dsh-codex-reasoning-effort-slider-root{position:relative;display:inline-flex;font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0}
       .dsh-codex-reasoning-effort-slider-root *,.dsh-codex-reasoning-effort-slider-popup *{box-sizing:border-box;corner-shape:round}
@@ -96,7 +96,7 @@ window.__ModuleLoader__.load({
       .dsh-codex-reasoning-effort-slider-rail.dragging{cursor:grabbing}.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-fill,.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-knob,.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-dot{transition:none}
       /* 填充色块只保留左端圆角，右端直角：一直伸到手柄正下方，不与手柄拼出两个圆角接缝 */
       .dsh-codex-reasoning-effort-slider-fill,.dsh-codex-reasoning-effort-slider-sparks{position:absolute;inset:0 auto 0 0;width:calc((100% - 26px)*var(--dsh-codex-reasoning-effort-slider-pos,0) + 26px);border-radius:16px;overflow:hidden;pointer-events:none;transition:width .18s cubic-bezier(.2,.8,.2,1)}
-      .dsh-codex-reasoning-effort-slider-fill{background:#3988f6;overflow:hidden}.dsh-codex-reasoning-effort-slider-rail[data-effort="max"] .dsh-codex-reasoning-effort-slider-fill,.dsh-codex-reasoning-effort-slider-rail[data-effort="max"] .dsh-codex-reasoning-effort-slider-sparks{border-radius:16px}.dsh-codex-reasoning-effort-slider-rail[data-effort="low"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#34d399 0%,#22c55e 100%)}.dsh-codex-reasoning-effort-slider-rail[data-effort="high"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#60a5fa 0%,#3988f6 100%)}.dsh-codex-reasoning-effort-slider-popup[data-effort="low"] .dsh-codex-reasoning-effort-slider-heading{color:#22c55e}.dsh-codex-reasoning-effort-slider-popup[data-effort="high"] .dsh-codex-reasoning-effort-slider-heading{color:#3989e9}.dsh-codex-reasoning-effort-slider-trigger[data-effort="low"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#22c55e}.dsh-codex-reasoning-effort-slider-trigger[data-effort="high"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#3989e9}
+      .dsh-codex-reasoning-effort-slider-fill{background:#3988f6;overflow:hidden}.dsh-codex-reasoning-effort-slider-rail[data-effort="max"] .dsh-codex-reasoning-effort-slider-fill,.dsh-codex-reasoning-effort-slider-rail[data-effort="max"] .dsh-codex-reasoning-effort-slider-sparks{border-radius:16px}.dsh-codex-reasoning-effort-slider-rail[data-effort="low"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#34d399 0%,#22c55e 100%)}.dsh-codex-reasoning-effort-slider-rail[data-effort="medium"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#2dd4bf 0%,#0d9488 100%)}.dsh-codex-reasoning-effort-slider-rail[data-effort="high"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#60a5fa 0%,#3988f6 100%)}.dsh-codex-reasoning-effort-slider-rail[data-effort="xhigh"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#a78bfa 0%,#7c3aed 100%)}.dsh-codex-reasoning-effort-slider-popup[data-effort="low"] .dsh-codex-reasoning-effort-slider-heading{color:#22c55e}.dsh-codex-reasoning-effort-slider-popup[data-effort="medium"] .dsh-codex-reasoning-effort-slider-heading{color:#0d9488}.dsh-codex-reasoning-effort-slider-popup[data-effort="high"] .dsh-codex-reasoning-effort-slider-heading{color:#3989e9}.dsh-codex-reasoning-effort-slider-popup[data-effort="xhigh"] .dsh-codex-reasoning-effort-slider-heading{color:#7c3aed}.dsh-codex-reasoning-effort-slider-trigger[data-effort="low"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#22c55e}.dsh-codex-reasoning-effort-slider-trigger[data-effort="medium"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#0d9488}.dsh-codex-reasoning-effort-slider-trigger[data-effort="high"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#3989e9}.dsh-codex-reasoning-effort-slider-trigger[data-effort="xhigh"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#7c3aed}
       /* 手柄宽度 30，15px 刚好压到第一格；Off 档再压掉这半格，左端不留蓝色残影 */
       .dsh-codex-reasoning-effort-slider-rail[data-effort="off"] .dsh-codex-reasoning-effort-slider-fill{width:0;opacity:0}
       /* 运行中（runActive）思考档位被钉在本次回合的请求上，此时立刻提交会让已保存的历史与请求档位错配 */
@@ -113,6 +113,10 @@ window.__ModuleLoader__.load({
       .dsh-codex-reasoning-effort-slider-sparks{opacity:0;transition:width .18s cubic-bezier(.2,.8,.2,1),opacity .25s ease}
       .dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-sparks{opacity:1;transition-delay:0s,.18s}
       .dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-sparks{opacity:1}
+      .dsh-codex-reasoning-effort-slider-popup[data-effort="max"] .dsh-codex-reasoning-effort-slider-sparks{opacity:1}
+      .dsh-codex-reasoning-effort-slider-rail[data-effort="max"] .dsh-codex-reasoning-effort-slider-fill{background:linear-gradient(90deg,#fbbf24 0%,#f97316 100%)}
+      .dsh-codex-reasoning-effort-slider-popup[data-effort="max"] .dsh-codex-reasoning-effort-slider-heading{color:#f59e0b}
+      .dsh-codex-reasoning-effort-slider-trigger[data-effort="max"] .dsh-codex-reasoning-effort-slider-trigger-effort{color:#f59e0b}
       .dsh-codex-reasoning-effort-slider-sparks-track{position:absolute;inset:0;display:flex;width:200%;height:26px;will-change:transform;animation:dsh-codex-reasoning-effort-slider-sparkdrift var(--dsh-codex-reasoning-effort-slider-spark-duration,2.75s) linear infinite}
       .dsh-codex-reasoning-effort-slider-particles{display:block;flex:0 0 50%;width:50%;height:26px}
       @keyframes dsh-codex-reasoning-effort-slider-sparkdrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
@@ -166,6 +170,8 @@ window.__ModuleLoader__.load({
       const [message, setMessage] = useState(false);
       const [error, setError] = useState('');
       const [busy, setBusy] = useState(false);
+      // Ultra 是 UI 合成档：wire 值仍是 max，armed 决定 Host 是否注入预算提示词。
+      const [armed, setArmed] = useState(false);
       const rootRef = useRef(null), popupRef = useRef(null), railRef = useRef(null);
       const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);
       const previewRef = useRef(null), dragRef = useRef(false), dragPointerRef = useRef(null), mountedRef = useRef(true);
@@ -182,13 +188,18 @@ window.__ModuleLoader__.load({
       const selection = state.pending || state.current;
       const group = state.groups.find(g => g.id === selection?.provider);
       const model = group?.models.find(m => m.id === selection?.model);
-      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id))
+      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id) && e.id !== 'ultra')
         .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      // Ultra = max 之上的合成档（wire 仍是 max）：任何声明了 max 的路由都显示 Ultra。
+      // 注入哪些文案由 Host 按 provider 选择（DeepSeek 用预算无上限，其余用中立文案）。
+      const ultraCapable = efforts.some(e => e.id === 'max');
+      if (ultraCapable) efforts.push({ id: 'ultra', name: 'Ultra' });
       const savedEffort = selection?.reasoningEffort || model?.reasoning?.defaultEffort;
-      const displayed = preview || savedEffort;
+      const armedUltra = ultraCapable && armed === true && savedEffort === 'max';
+      const displayed = preview || (armedUltra ? 'ultra' : savedEffort);
       const index = Math.max(0, efforts.findIndex(e => e.id === displayed));
       const fraction = efforts.length > 1 ? index / (efforts.length - 1) : 0;
-      const ultra = displayed === 'max';
+      const ultra = displayed === 'ultra';
       const modelName = model?.name || selection?.model || t('choose');
       // 回合进行中宿主会把 reasoningEffort 钉在本次 prompt 上；这时提交新档位会让已保存的
       // thinking 块与随后请求的档位不匹配，API 会拒掉整段历史（content[].thinking 必须原样回传）。
@@ -201,14 +212,15 @@ window.__ModuleLoader__.load({
       // 「最右档 = 火力全开」：effort 为 max 时让 Host 注入预算无上限，离开 max 立刻解除。
       // 快速模式是独立开关：Host 端另有一段「速度优先」提示，可与任意档位组合。
       // 两者都按 live selection / Host 记录对账，所以从 /model 命令弹窗改档也能保持一致。
-      function syncThrottle(effortId) {
+      function syncThrottle(want) {
         if (!sessionId) return;
-        const want = effortId === THROTTLE_EFFORT;
+        const desired = want === true;
         const host = hostRef.current;
-        if (host !== undefined && host.enabled === want && (!want || host.topEffortId === THROTTLE_EFFORT)) return;
-        hostRef.current = { ...host, enabled: want, topEffortId: want ? THROTTLE_EFFORT : host ? host.topEffortId : undefined };
-        writeHostState(sessionId, want, want ? THROTTLE_EFFORT : undefined).then(payload => {
+        if (host !== undefined && host.enabled === desired) return;
+        hostRef.current = { ...host, enabled: desired, topEffortId: desired ? THROTTLE_EFFORT : host ? host.topEffortId : undefined };
+        writeHostState(sessionId, desired, desired ? THROTTLE_EFFORT : undefined).then(payload => {
           hostRef.current = { ...hostRef.current, enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined };
+          setArmed(payload.enabled === true);
         }).catch(() => { hostRef.current = host; });
       }
       syncThrottleRef.current = syncThrottle;
@@ -219,11 +231,18 @@ window.__ModuleLoader__.load({
           if (!alive || !payload) return;
           hostRef.current = { enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined, fast: payload.fast === true };
           setFast(payload.fast === true);
-          syncThrottleRef.current(savedEffort);
+          setArmed(payload.enabled === true);
         }).catch(() => {});
         return () => { alive = false; };
       }, [sessionId]);
-      useEffect(() => { syncThrottleRef.current(savedEffort); }, [savedEffort]);
+      // 注入只在「DeepSeek 路由 + 选中 max + 本会话 armed」时装填；选 Max/更低档、
+      // 或切到非 DeepSeek 模型都会自动解除。
+      useEffect(() => {
+        syncThrottleRef.current(armed === true && savedEffort === 'max' && ultraCapable);
+      }, [armed, savedEffort, ultraCapable, sessionId]);
+      useEffect(() => {
+        if (!ultraCapable && armed === true) setArmed(false);
+      }, [ultraCapable, armed]);
 
       // 运行中被挂起的操作：等回合结束再补提交，而不是直接丢掉用户的意图。
       useEffect(() => {
@@ -268,8 +287,8 @@ window.__ModuleLoader__.load({
         const before = previewRef.current || savedEffort;
         previewRef.current = id;
         setPreview(id);
-        if (id === 'max' && before !== 'max') enterUltra();
-        else if (id !== 'max') {
+        if (id === 'ultra' && before !== 'ultra') enterUltra();
+        else if (id !== 'ultra') {
           timersRef.current.forEach(clearTimeout);
           motion.current.burst = 0;
           setMessage(false);
@@ -363,16 +382,19 @@ window.__ModuleLoader__.load({
       }
       function chooseEffort(id) {
         if (!selection || busyRef.current || !efforts.some(e => e.id === id)) return;
+        // Ultra 是合成档：wire 值仍是 max，armed 开关决定是否注入提示词。
+        const wire = id === 'ultra' ? 'max' : id;
         // 运行中不落盘：先记住完整的意图，回合结束后由轮询补提交。
         showEffort(id);
-        if (id === savedEffort) {
+        setArmed(id === 'ultra');
+        if (wire === savedEffort) {
           pendingRef.current = null;
           stopDeferTimer();
           previewRef.current = null;
           setPreview(null);
           return;
         }
-        void commit({ ...selection, reasoningEffort: id });
+        void commit({ ...selection, reasoningEffort: wire });
       }
       function close() {
         discardDrag();
@@ -473,12 +495,14 @@ window.__ModuleLoader__.load({
           // 统一用 px/s：Ultra 单独 68（已定稿），Ultra+Fast 118 并带 1.2s easeOutBack 加速段——
           // 从 Ultra 的速度冲上去、轻微过冲再落定，肉眼能看出“由 Ultra 过渡而来”。
           const fillWidth = 26 + (width - 26) * (current.position || 0);
+          const isMax = current.effort === 'max';
           const targetPx = current.ultra
             ? (current.fast ? 118 : 68)
+            : isMax ? (current.fast ? 95 : 68)
             : current.fast ? 120 * effortSpeed : 0;
           if (m.changedAt === 0) { m.speed = targetPx; m.from = targetPx; m.target = targetPx; }
           if (targetPx !== m.target) { m.from = m.speed; m.target = targetPx; m.changedAt = time; }
-          const span = current.ultra ? 1200 : 600;
+          const span = current.ultra ? 1200 : isMax ? 800 : 600;
           const p = Math.min(1, Math.max(0, (time - m.changedAt) / span));
           const accelerating = m.target > m.from;
           const c1 = 1.70158, c3 = c1 + 1;
@@ -567,6 +591,7 @@ window.__ModuleLoader__.load({
         if (disabled || busyRef.current) return;
         const same = selection?.provider === provider && selection?.model === nextModel.id;
         const id = same ? savedEffort : nextModel.reasoning?.defaultEffort;
+        if (!same) setArmed(false);
         setPane('effort');
         timersRef.current.forEach(clearTimeout);
         motion.current.burst = 0;
@@ -632,7 +657,7 @@ window.__ModuleLoader__.load({
                 h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' },
                 h('span', null, t('fast')), h('span', null, t('usage')), h('span', null, t('visual')))),
-            h('button', { className: 'dsh-codex-reasoning-effort-slider-model-link', onClick: () => setPane('models'), 'aria-label': t('model'), title: ultra ? modelName + ' · Ultra = 火力全开（已注入预算无上限）' : modelName },
+            h('button', { className: 'dsh-codex-reasoning-effort-slider-model-link', onClick: () => setPane('models'), 'aria-label': t('model'), title: ultra ? modelName + ' · Ultra = max 档 + 提示词' : modelName },
               h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose'), icon('chevron', true)),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, modelName)),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-warning' }, h('span', null, t('warning'))),
@@ -642,6 +667,7 @@ window.__ModuleLoader__.load({
                 const targetSession = sessionId;
                 const seq = ++fastWriteSeqRef.current;
                 setFast(false);
+                setArmed(false);
                 if (targetSession) {
                   writeFastState(targetSession, false).then(payload => {
                     if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;
@@ -680,7 +706,7 @@ window.__ModuleLoader__.load({
               onClick: () => { setError(''); load(); } }, icon('reset', true))) : null);
       return h('div', { className: 'dsh-codex-reasoning-effort-slider-root', ref: rootRef, 'data-dsh-codex-reasoning-effort-slider-session': true },
         h('style', null, styles),
-        h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${displayed === 'max' ? ' ultra' : ''}`, 'data-effort': displayed || '', ref: triggerRef, disabled,
+        h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${displayed === 'ultra' ? ' ultra' : ''}`, 'data-effort': displayed || '', ref: triggerRef, disabled,
           'aria-label': `${modelName} ${triggerLabel}${pendingStop ? ' · pending' : ''}`, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy || pendingStop,
           onClick: () => {
             if (open) close();

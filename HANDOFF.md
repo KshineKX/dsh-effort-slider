@@ -1,4 +1,4 @@
-# HANDOFF · dsh-effort-slider 0.2.18
+# HANDOFF · dsh-effort-slider 0.2.20
 
 给 Codex / 审阅者的交接说明。先读这份，再按「验证」跑一遍，最后按「Review 重点」看代码。
 
@@ -50,9 +50,9 @@ node scripts/build-client.mjs
 :: 构建字节数与哈希见发行附件 verification.json
 
 node test/host.test.mjs             :: 8 pass
-node test/client-static.test.mjs    :: 14 pass
+node test/client-static.test.mjs    :: 16 pass
 node test/client-load.test.mjs      :: 1 pass
-node test/client-behavior.test.mjs  :: 9 pass   (真实组件回调 + hook 调度夹具)
+node test/client-behavior.test.mjs  :: 15 pass  (真实组件回调 + hook 调度夹具)
 
 :: 验证注入真的进了 system prompt（读会话日志的 system/message 事件）
 node tools/inspect-session.mjs
@@ -107,7 +107,7 @@ system prompt；`tools/inspect-session.mjs` 会解压 `session.v4.jsonl.zstd` �
 6. 档位点：4px 半透明灰 → 5px 实心白点 + 描边/投影。
 7. 拖动：按住时 `transition:none` + `ratioAt(event)` 连续驱动 `--pos`；松手才取最近档并恢复过渡（`dragPos` state）。
 8. Fast：tooltip 文案从「1.5倍速/无实际作用」改为「快速模式」；点击时 POST `fast` 到 Host。
-9. 工具提示（Fast / 重置为默认）：背景从 `--dsw-alias-bg-layer-2`（部分皮肤下是 transparent）换成不透明菜单面 + 细边框 + 阴影，文字不再浮在页面内容上。
+9. 工具提示（Fast / 重置为默认）：背景从 `--dsw-alias-bg-layer-2`（大黑塔皮肤下是 transparent）换成不透明菜单面 + 细边框 + 阴影，文字不再浮在页面内容上。
 10. Host 状态同步：mount 读取 `/effort-slider/state`，按 live `savedEffort` 对账 arm/disarm；Ultra 档 model-link 加 tooltip。
 11. 档位配色：Low 绿、High 蓝、Ultra 紫，由 rail/popup/trigger 的 `data-effort` 驱动填充、标题与触发器档位文字。
 12. 粒子速度：Low/High+Fast约21.6/54 px/s，Ultra 68 px/s，Ultra+Fast 118 px/s并带1.2秒加速段。
@@ -139,7 +139,7 @@ system prompt；`tools/inspect-session.mjs` 会解压 `session.v4.jsonl.zstd` �
 - `Fast` 是提示词层速度模式，不改变真实解码速度；文案已明确。
 - 回合内改档：0.2.10 起排队会保存完整模型选择并保留预览；仍要等回合结束才提交，所以「思考中拖档/切模型」对当前回合不生效、对下一回合生效（这是有意的）。
 - 粒子漂移用 CSS transform 动画，Ultra 68 px/s、Ultra+Fast 118 px/s；Low/High+Fast约21.6/54 px/s；`prefers-reduced-motion` 未单独处理，极端省电模式可能停帧。
-- 第三方皮肤的 CSS 若用 `!important` 重写按钮，可能影响 trigger 观感；滑块本体（div）不受影响。
+- Herta 等第三方皮肤的 CSS 若用 `!important` 重写按钮，可能影响 trigger 观感；滑块本体（div）不受影响。
 - Windows 隔离构建与模拟测试通过；原生新profile安装/重启及macOS/Linux未验证（CSS/指针事件理论上通用）。
 
 ## 9. 发布前 checklist
@@ -150,6 +150,13 @@ system prompt；`tools/inspect-session.mjs` 会解压 `session.v4.jsonl.zstd` �
 - [ ] 版本号/CHANGELOG 更新（当前 0.2.18）
 - [ ] 发布宣传时在简介写清「Fork / 基于 …」并 @ 上游作者（B站同类插件普遍这么做）
 
-## 0.2.18 验证补充
 
-全部测试34项通过：原32项加Fast/reset异步回复回归2项。运行 `node --test "test/*.test.mjs"` 或 `npm run check`。原生新profile安装、重启、性能和其他平台仍未验收。
+## 0.2.19 / 0.2.20 变化摘要
+
+- **Max 与 Ultra 拆成两档**：DeepSeek 路由在原生 off/low/high/max 之上合成 Ultra（wire 仍是 `max`），
+  Max 不再注入；0.2.20 起所有声明 `max` 的路由（含 GPT 的 low/medium/high/xhigh/max）都显示 Ultra。
+- **注入按 provider 选文案**：DeepSeek 用「预算无上限」原文；OpenAI/Claude 等用中立文案
+  （`noticeByProvider` / `fallbackNotice`，`throttleProviders` 默认空数组 = 所有路由可注入）。
+- **Max 专属观感**：琥珀色填充/标题/触发器；不点 Fast 时粒子 68 px/s，Max+Fast 95，
+  Ultra 68、Ultra+Fast 118（1.2s easeOutBack 加速段）。
+- 测试：40 项（host 8 + static 16 + behavior 15 + load 1）。

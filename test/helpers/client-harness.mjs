@@ -3,12 +3,12 @@ import vm from 'node:vm';
 
 // Run the actual registered component and its callbacks with a small hook
 // scheduler. This tests dataflow, not browser layout or native DSH integration.
-export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sourceFile}={}) {
+export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sourceFile,provider='provider-a',effortIds=['off','low','high','max']}={}) {
   const hooks=[],effects=[],timers=new Map(),requests=[],selections=[];
   let cursor=0,renderNeeded=true,tree,registered,busy=false,nextTimer=1;
   let server={enabled:false,fast:false,topEffortId:null},failWrites=false,probeFails=false,pauseFast=false;
   const fastWaiters=[];
-  const snapshot={groups:[{id:'provider-a',name:'Provider',models:[{id:'model-a',name:'Model',reasoning:{defaultEffort,efforts:['off','low','high','max'].map(id=>({id}))}}]}],current:{provider:'provider-a',model:'model-a',reasoningEffort:effort}};
+  const snapshot={groups:[{id:provider,name:'Provider',models:[{id:'model-a',name:'Model',reasoning:{defaultEffort,efforts:effortIds.map(id=>({id}))}}]}],current:{provider,model:'model-a',reasoningEffort:effort}};
   const props={directory:{subscribe(){return()=>{}},getSnapshot(){return snapshot}},available:true,locked:false,sessionId:'session-a',load(){},t:key=>key,async select(next){selections.push({...next});snapshot.current={...next};renderNeeded=true;return{ok:true}}};
   const React={
     createElement(type,props,...children){return{type,props:props||{},children:children.flat(Infinity).filter(x=>x!==null&&x!==false&&x!==undefined)}},

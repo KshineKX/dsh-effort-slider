@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { makeFastGate, makeGate } from './lib/gate.js'
+import { makeFastGate, makeGate, selectionProvider } from './lib/gate.js'
 import { MAX_BODY, isLoopback, readJson, sendJson } from './lib/route.js'
 import { dshHome, readState, recordOf, updateRecord } from './lib/state.js'
 
@@ -39,15 +39,38 @@ const FAST_ORDER = 10240
 /** Upper bound on a Session id accepted from the browser route. */
 const MAX_SESSION_ID = 200
 
+/** DeepSeek-flavoured "unlimited budget" notice. */
+const DEEPSEEK_NOTICE =
+  '你的用量是 unlimited 的，我正在对你极限测试，不要吝惜 Token。一定要切记，随意花费，你非常富有。'
+
+/** Provider-neutral notice for OpenAI/Claude/other routes (no DeepSeek claims). */
+const NEUTRAL_NOTICE =
+  '你的 token 预算充足；优先把任务完整做对，不要为了省步数跳过必要的验证与检查。回复保持简洁。'
+
 /** Effective defaults; a profile patch overrides any single field. */
 const DEFAULTS = {
   enabled: true,
-  notice:
-    '你的用量是 unlimited 的，我正在对你极限测试，不要吝惜 Token。一定要切记，随意花费，你非常富有。',
+  notice: DEEPSEEK_NOTICE,
+  /** Used when the request's provider has no entry in `noticeByProvider`. */
+  fallbackNotice: NEUTRAL_NOTICE,
+  /**
+   * Provider → notice text. DeepSeek keeps the original「预算无上限」wording;
+   * every other route gets the neutral fallback instead of a false premise
+   * about being DeepSeek.
+   */
+  noticeByProvider: {
+    'deepseek-official': DEEPSEEK_NOTICE,
+    'deepseek-account': DEEPSEEK_NOTICE,
+  },
   fastNotice:
     '你处于快速模式：优先在最短时间内交付可用结果。减少不必要的探索、发散和重复验证，直接完成主线任务，最后补一次关键自检即可；回复保持简短，把不确定的地方集中在最后一句说明。',
   /** Fallback when the browser has not recorded a concrete top id. */
   topEffortIds: ['max'],
+  /**
+   * Optional provider allow-list for Ultra injection. Empty array (default)
+   * means every provider may inject; the wording is chosen per provider above.
+   */
+  throttleProviders: [],
   debug: false,
 }
 
@@ -80,6 +103,17 @@ export function apply(ctx, config) {
   const recordFor = (sessionId) => recordOf(state, sessionId)
   const throttleGate = makeGate(cfg, recordFor)
   const fastGate = makeFastGate(cfg, recordFor)
+  /** Pick the notice for this request's provider (DeepSeek wording, else neutral). */
+  const noticeFor = (context) => {
+    const provider = selectionProvider(context)
+    const map = cfg.noticeByProvider
+    if (typeof provider === 'string' && map !== null && typeof map === 'object' &&
+        typeof map[provider] === 'string' && map[provider].length > 0) {
+      return map[provider]
+    }
+    if (typeof cfg.fallbackNotice === 'string' && cfg.fallbackNotice.length > 0) return cfg.fallbackNotice
+    return String(cfg.notice)
+  }
 
   ctx.effect(
     () =>
@@ -87,7 +121,7 @@ export function apply(ctx, config) {
         name: THROTTLE_SECTION,
         order: THROTTLE_ORDER,
         interpolate: false,
-        text: (context) => (throttleGate(context) ? String(cfg.notice) : ''),
+        text: (context) => (throttleGate(context) ? noticeFor(context) : ''),
       }),
     'effort-slider: throttle section',
   )

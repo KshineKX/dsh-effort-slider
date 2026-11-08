@@ -25,3 +25,49 @@ test('a Fast response from an earlier session must not change the current sessio
  const {h}=fixture({effort:"high"});h.pauseFastWrites();await h.click('fast');await h.rerender({sessionId:'session-b'});
  assert.equal(h.fastPressed(),false);await h.releaseFastWrite();assert.equal(h.fastPressed(),false);
 });
+
+test('DeepSeek: Max and Ultra are separate stops; Ultra = max + prompt',async()=>{
+ const {h}=fixture({provider:'deepseek-official'});
+ await h.key('End');
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');
+ assert.equal(h.server.enabled,true);
+ assert.equal(h.selections.length,0,'effort stays max; only the injection flag changes');
+ await h.key('ArrowLeft');
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ assert.equal(h.server.enabled,false);
+ assert.equal(h.selections.length,0);
+});
+
+test('DeepSeek: choosing Ultra from a lower effort commits max and arms the host',async()=>{
+ const {h}=fixture({provider:'deepseek-official',effort:'high'});
+ await h.key('End');
+ assert.equal(h.selections.length,1);
+ assert.equal(h.selections[0].reasoningEffort,'max');
+ assert.equal(h.server.enabled,true);
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');
+});
+
+test('non-DeepSeek routes also expose the synthetic Ultra stop',async()=>{
+ const {h}=fixture({provider:'openai'});
+ await h.key('End');
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');
+ assert.equal(h.server.enabled,true,'Ultra arms the flag; the Host picks the provider-specific wording');
+});
+
+test('GPT-style native ladder stays ascending and Ultra is appended last',async()=>{
+ const {h}=fixture({provider:'openai',effortIds:['low','medium','high','xhigh','max']});
+ await h.settle();
+ assert.equal(h.rail()['aria-valuemax'],5,'low/medium/high/xhigh/max/ultra');
+ await h.key('End');
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');
+ await h.key('ArrowLeft');
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ await h.key('ArrowLeft');
+ assert.equal(h.rail()['aria-valuetext'],'XHigh');
+ await h.key('ArrowLeft');
+ assert.equal(h.rail()['aria-valuetext'],'High');
+ await h.key('ArrowLeft');
+ assert.equal(h.rail()['aria-valuetext'],'Medium');
+ await h.key('ArrowLeft');
+ assert.equal(h.rail()['aria-valuetext'],'Low');
+});

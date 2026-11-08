@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { apply, ROUTE_STATE } from '../index.js'
-import { currentEffort, makeFastGate, makeGate, sessionIdOf } from '../lib/gate.js'
+import { currentEffort, makeFastGate, makeGate, selectionProvider, sessionIdOf } from '../lib/gate.js'
 import { isEnabled, isFast, readState, recordOf, statePath, updateRecord } from '../lib/state.js'
 
 /** A temporary DSH_HOME so tests never touch the real one. */
@@ -151,6 +151,9 @@ test('gate: session id and effort resolution', () => {
   assert.equal(sessionIdOf({ agent: { session: { id: 'abc' } } }), 'abc')
   assert.equal(sessionIdOf({ agent: { id: 'plain' } }), 'plain')
   assert.equal(currentEffort({ agent: { options: { reasoningEffort: 'high' } } }), 'high')
+  assert.equal(selectionProvider({ modelSelection: { provider: 'openai', model: 'gpt-6.1-sol' } }), 'openai')
+  assert.equal(selectionProvider({ agent: { options: { provider: 'deepseek-official' } } }), 'deepseek-official')
+  assert.equal(selectionProvider({ agent: { options: { reasoningEffort: 'max' } } }), undefined)
   assert.equal(
     currentEffort({
       agent: {
@@ -167,21 +170,33 @@ test('gate: session id and effort resolution', () => {
 })
 
 test('gate: throttle injects only for an armed session at its recorded stop', () => {
-  const cfg = { enabled: true, topEffortIds: ['max'] }
+  const cfg = { enabled: true, topEffortIds: ['max'], throttleProviders: ['deepseek-official'] }
   const records = { armed: { throttle: true, topEffortId: 'max' }, fallback: { throttle: true }, fastOnly: { fast: true } }
+  const at = (sessionId, reasoningEffort, provider = 'deepseek-official') => ({
+    agent: { session: { id: sessionId }, options: { reasoningEffort } },
+    modelSelection: { provider, model: 'deepseek-flash', reasoningEffort },
+  })
   const gate = makeGate(cfg, (sessionId) => records[sessionId])
   assert.equal(gate(undefined), false)
-  assert.equal(gate({ agent: { session: { id: 'unarmed' }, options: { reasoningEffort: 'max' } } }), false)
-  assert.equal(gate({ agent: { session: { id: 'armed' }, options: { reasoningEffort: 'high' } } }), false)
-  assert.equal(gate({ agent: { session: { id: 'armed' }, options: { reasoningEffort: 'max' } } }), true)
-  assert.equal(gate({ agent: { session: { id: 'fallback' }, options: { reasoningEffort: 'max' } } }), true)
-  assert.equal(gate({ agent: { session: { id: 'fallback' }, options: { reasoningEffort: 'high' } } }), false)
-  assert.equal(gate({ agent: { session: { id: 'fastOnly' }, options: { reasoningEffort: 'max' } } }), false)
+  assert.equal(gate(at('unarmed', 'max')), false)
+  assert.equal(gate(at('armed', 'high')), false)
+  assert.equal(gate(at('armed', 'max')), true)
+  assert.equal(gate(at('fallback', 'max')), true)
+  assert.equal(gate(at('fallback', 'high')), false)
+  assert.equal(gate(at('fastOnly', 'max')), false)
+  // 显式配置 provider allow-list 时仍然按 provider 门控。
+  assert.equal(gate(at('armed', 'max', 'openai')), false)
   assert.equal(
-    makeGate({ enabled: false, topEffortIds: ['max'] }, () => ({ throttle: true, topEffortId: 'max' }))({
-      agent: { session: { id: 'armed' }, options: { reasoningEffort: 'max' } },
-    }),
+    makeGate({ enabled: false, topEffortIds: ['max'] }, () => ({ throttle: true, topEffortId: 'max' }))(at('armed', 'max')),
     false,
+  )
+  // 默认（不配 throttleProviders）对所有路由生效；文案由 index.js 按 provider 选。
+  assert.equal(
+    makeGate(
+      { enabled: true, topEffortIds: ['max'], throttleProviders: [] },
+      () => ({ throttle: true, topEffortId: 'max' }),
+    )(at('armed', 'max', 'openai')),
+    true,
   )
 })
 
@@ -207,7 +222,10 @@ test('host: two sections and the loopback route drive both flags per session', a
     assert.equal(routes.length, 1)
     assert.equal(routes[0].path, ROUTE_STATE)
 
-    const contextAt = (reasoningEffort) => ({ agent: { session: { id: 'session-a' }, options: { reasoningEffort } } })
+    const contextAt = (reasoningEffort, provider = 'deepseek-official') => ({
+      agent: { session: { id: 'session-a' }, options: { reasoningEffort } },
+      modelSelection: { provider, model: 'deepseek-flash', reasoningEffort },
+    })
     assert.equal(throttle.text(contextAt('max')), '')
     assert.equal(fast.text(contextAt('max')), '')
 
@@ -231,6 +249,9 @@ test('host: two sections and the loopback route drive both flags per session', a
     assert.equal(reply.payload.enabled, true)
     assert.equal(reply.payload.topEffortId, 'max')
     assert.match(throttle.text(contextAt('max')), /unlimited/)
+    // 非 DeepSeek 路由也注入 Ultra，但换成厂商中立的文案（不带 DeepSeek 假前提）。
+    assert.match(throttle.text(contextAt('max', 'openai')), /预算充足/)
+    assert.doesNotMatch(throttle.text(contextAt('max', 'openai')), /unlimited|DeepSeek/)
     assert.equal(throttle.text(contextAt('high')), '')
     assert.equal(fast.text(contextAt('max')), '')
 

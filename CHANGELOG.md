@@ -1,39 +1,67 @@
+# CHANGELOG
+
+## 0.2.20
+
+- Ultra 回归所有路由：任何声明了 `max` 的模型（含 GPT `low/medium/high/xhigh/max`）都在最后追加 Ultra；
+  原生档位仍按 `order` 升序，适配器若自带 ultra 也不会重复。
+- Ultra 注入按 provider 选文案：DeepSeek 沿用「预算无上限」，OpenAI/Claude 等改用中立文案
+  （`fallbackNotice` / `noticeByProvider` 可配）；`throttleProviders` 默认空数组 = 所有路由可注入。
+- Max 档恢复专属观感：琥珀色填充/标题/触发器文字，且不点 Fast 时粒子也以 68 px/s 漂移；
+  Max+Fast 95 px/s，Ultra 68、Ultra+Fast 118（带 1.2s 加速段）。
+- reset 同时清掉合成 Ultra 的 armed 状态；模型链接提示改为 provider 中立的「Ultra = max 档 + 提示词」。
+- 测试 40 项：新增 GPT 档位顺序、非 DeepSeek 路由 Ultra、Max 颜色/粒子、按 provider 选文案的覆盖。
+
+## 0.2.19 — 2026-11-08
+
+- **Max 与 Ultra 拆成两档**：DeepSeek 路由在原生四档（off/low/high/max）之上合成一个 Ultra 档，
+  wire 值仍是 `max`，唯一区别是 Ultra 会注入「预算无上限」提示词；同时保留**不带注入的纯 Max**。
+  GPT 等路由保持原生档位（low/medium/high/xhigh/max）。
+- **注入按 provider 门控**：Host gate 只对 `deepseek-official` / `deepseek-account` 注入，
+  避免把「我们是 DeepSeek 公司」这段假前提发给 OpenAI/Claude 等模型；
+  `throttleProviders: []` 可恢复旧的无限制行为。（0.2.20 起默认放开，文案按 provider 选）
+- 滑块补齐 medium/xhigh 两档配色（青绿/紫罗兰），DeepSeek 四档显示不变。
+- 测试：39 项通过（新增 Max/Ultra 拆档、provider 门控、GPT 路由等用例）。
+
 ## 0.2.18 — 2026-10-30
 
 - reset 与 Fast 共用请求序号，迟到回复不会覆盖较新的开关意图。
 - 切会话及卸载时丢弃旧会话回复，修正闭包内无效的 sessionId 自比较。
 - 增加两项组件行为回归，CI 与 check 包含全部测试。
 - 校正文档速度、安装示例、回退与未验证范围；不再承诺未测的性能效果。
-- 保留0.2.17的动画参数、Host逻辑和状态格式，未修改本机运行插件。
-
-# CHANGELOG
+- 保留 0.2.17 的动画参数、Host 逻辑和状态格式，未修改本机运行插件。
 
 ## 0.2.17
 
 - Ultra+Fast 再快一点：95→118 px/s；加速段改为 1.2s easeOutBack（冲上去轻微过冲再落定），
   从 Ultra 的 68 px/s 过渡到 Ultra+Fast 时能看到明显“提速-回落”过程。
 - Ultra 单独维持 68 px/s；Low/High+Fast 不变。
+
 ## 0.2.16
 
 - Ultra 与 Ultra+Fast 再略快一点：Ultra 58.6→68 px/s（约 3.65s/圈），Ultra+Fast 82→95 px/s（约 2.6s/圈，仍为 1.4 倍），600ms 缓动过渡不变。
 - Low/High+Fast 不变（120×系数）。
+
 ## 0.2.15
 
 - Ultra+Fast 改为从 Ultra 平滑加速：Ultra 单独 58.6 px/s，Ultra+Fast 只快 1.4 倍（≈82 px/s），
   切换时 600ms 缓动过渡；撤销 0.2.13/0.2.14 的 240px/s（用户反馈明显过快）。
 - Low/High+Fast 维持 120×系数（≈21.6 / 54 px/s）；Ultra 单独时长不变（约 4.23s/圈）。
+
 ## 0.2.14
 
 - 修复 0.2.13 打包事故：发布 ZIP 里 `HANDOFF.md` 被脚本写成 0 字节；恢复完整交接文档（内容与 0.2.12 一致并更新版本/哈希）。
 - 功能与 0.2.13 相同：Ultra+Fast ≈240 px/s（略快于 Codex 原版），Ultra 单独 2.75s÷0.65，Low/High+Fast 120×系数。
+
 ## 0.2.13
 
 - Ultra+Fast 对齐 Codex 原版粒子速度并再快一点：约 240 px/s（填充宽度 ÷ 240 秒），比 0.2.12 的 90 px/s 明显更接近原版观感。
 - Ultra 单独保持 0.2.10 的 2.75s÷0.65；Low/High+Fast 不变（120×系数）。
+
 ## 0.2.12
 
 - 粒子速度回调：Ultra 与 Ultra+Fast 恢复 0.2.10 的时长（`2.75s ÷ 系数`，即约 4.23s / 2.75s），不再随 0.2.11 的通调变快。
 - Low/High + Fast 改为 `填充宽度 ÷ (120 × 系数)` 的恒定 px/s（约 21.6 / 54 px/s），比 0.2.10 明显可见、又不至于像 0.2.11 那样过快。
+
 ## 0.2.11
 
 - 修正弹层与触发器不一致：触发器档位文字/`data-effort` 现在跟随 `displayed`（含排队预览），
@@ -42,6 +70,7 @@
   不再因为 Low 的填充窄而显得几乎不动。
 - DSH 客户端把 `selectModel` 报成 `Failed to fetch`（宿主重启/连接重建）时静默重试两次，
   仍失败才清掉预览并显示错误，不再留下「界面 High、实际 Low」的中间态。
+
 ## 0.2.10
 
 - 修复审核报告的 3 项行为问题（对应 0.2.9 的遗漏）：
@@ -98,7 +127,7 @@
 
 ## 0.2.3
 
-- 修复 Fast（闪电）与「重置为默认」两个工具提示：背景不再使用部分皮肤下为透明的主题 token，
+- 修复 Fast（闪电）与「重置为默认」两个工具提示：背景不再使用大黑塔皮肤下为透明的主题 token，
   改为不透明菜单面 + 细边框 + 阴影，文字不再浮在页面内容上。
 - 补充工具提示不透明度的回归测试。
 

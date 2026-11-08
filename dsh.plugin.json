@@ -1,8 +1,8 @@
 {
   "id": "dsh-external/dsh-effort-slider",
-  "version": "0.2.18",
+  "version": "0.2.20",
   "main": "./index.js",
-  "description": "Codex 质感思考强度滑杆（DSH composer）：最右档 Ultra = 火力全开，向系统提示词注入「预算无上限」。",
+  "description": "DSH推理强度滑杆：模型原生档位和Max/Ultra分档，按provider选择Ultra提示词，独立Fast开关；不增加额度或真实能力。",
   "engines": {
     "dsh": ">=0.2.0-rc.1 <0.3.0-0"
   },
