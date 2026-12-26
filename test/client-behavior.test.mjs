@@ -16,10 +16,9 @@ test('the newest queued stop wins',async()=>{const {h,setRunning}=fixture();setR
 test('unmount clears the deferral timer',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('Home');assert.ok(h.timers>0);h.unmount();assert.equal(h.timers,0)});
 test('a mid-turn model switch must retain the target model when queued',async()=>{const {h,setRunning}=fixture();h.snapshot.groups[0].models.push({id:'model-b',name:'Other',reasoning:{defaultEffort:'low',efforts:['off','low','high','max'].map(id=>({id}))}});await h.settle();setRunning(true);await h.click('model-link');await h.clickModel('model-b');assert.equal(h.selections.length,0);setRunning(false);await h.tick();assert.equal(h.selections.length,1);assert.equal(h.selections[0].model,'model-b');assert.equal(h.selections[0].provider,'provider-a');assert.equal(h.selections[0].reasoningEffort,'low')});
 
-test('a reset reply must not overwrite a newer Fast toggle',async()=>{
- const {h}=fixture({effort:"high"});await h.click('fast');h.pauseFastWrites();await h.click('reset');await h.click('fast');
- assert.equal(h.fastPressed(),true);await h.releaseFastWrite();assert.equal(h.fastPressed(),true);
- await h.releaseFastWrite();assert.equal(h.server.fast,true);assert.equal(h.fastPressed(),true);
+test('Fast remains acknowledged while a reset is in flight',async()=>{
+ const {h}=fixture({effort:'high'});await h.click('fast');h.pauseFastWrites();await h.click('reset');
+ assert.equal(h.fastPressed(),true);await h.releaseFastWrite();assert.equal(h.fastPressed(),false);
 });
 test('a Fast response from an earlier session must not change the current session UI',async()=>{
  const {h}=fixture({effort:"high"});h.pauseFastWrites();await h.click('fast');await h.rerender({sessionId:'session-b'});
@@ -71,3 +70,15 @@ test('GPT-style native ladder stays ascending and Ultra is appended last',async(
  await h.key('ArrowLeft');
  assert.equal(h.rail()['aria-valuetext'],'Low');
 });
+
+test('all native effort IDs and names survive, including true ultra',async()=>{
+ const {h}=fixture({effort:'ultra',effortIds:['none','minimal','low','high','max','ultra']});await h.settle();assert.equal(h.rail()['aria-valuemax'],6);await h.key('Home');assert.equal(h.selections.at(-1).reasoningEffort,'none');await h.key('End');assert.equal(h.selections.at(-1).reasoningEffort,'max');await h.key('ArrowLeft');assert.equal(h.selections.at(-1).reasoningEffort,'ultra');assert.equal(h.server.enabled,false);
+});
+test('Max to synthetic Ultra during running turn queues the prompt too',async()=>{
+ const {h,setRunning}=fixture();await h.settle();setRunning(true);await h.key('End');assert.equal(h.server.enabled,false);setRunning(false);await h.tick();assert.equal(h.server.enabled,true);
+});
+test('failed Ultra write never claims active and shows failure',async()=>{
+ const {h}=fixture();await h.settle();h.setFailWrites(true);await h.key('End');assert.equal(h.server.enabled,false);assert.equal(h.rail()['aria-valuetext'],'Max');assert.equal(h.alerts().length,1);
+});
+
+test('explicit max native selection when only adapter default is max',async()=>{const {h}=fixture({defaultEffort:'max'});delete h.snapshot.current.reasoningEffort;await h.settle();await h.key('End');assert.equal(h.selections.at(-1).reasoningEffort,'max');assert.equal(h.server.enabled,true)});

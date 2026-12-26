@@ -21,22 +21,16 @@ test('per-stop accent colours: Low green, High blue, Ultra purple, via data-effo
   assert.match(source, /popup\[data-effort="high"\] .*heading\{color:#3989e9\}/)
   assert.match(source, /trigger\[data-effort="low"\] .*trigger-effort\{color:#22c55e\}/)
   assert.match(source, /trigger\[data-effort="high"\] .*trigger-effort\{color:#3989e9\}/)
-  assert.ok(source.includes("'data-effort': displayed || ''"))
-  assert.ok(source.includes('const triggerLabel = labels[displayed]'), 'trigger label must follow the previewed stop, like the popup')
+  assert.ok(source.includes("'data-effort': visualEffort || ''"))
+  assert.ok(source.includes('const triggerLabel = currentLabel'), 'trigger label must follow the previewed stop, like the popup')
 })
 
 test('intermediate native effort levels reach the rail and Max/Ultra stay separate', () => {
   assert.match(source, /const labels = \{ off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max', ultra: 'Ultra' \}/)
-  assert.match(source, /const order = \['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'\]/)
-  // Ultra 是所有 max 路由上的合成档：wire 仍是 max，armed 只控制提示词注入。
-  assert.match(source, /const ultraCapable = efforts\.some\(e => e\.id === 'max'\)/)
-  assert.match(source, /if \(ultraCapable\) efforts\.push\(\{ id: 'ultra', name: 'Ultra' \}\)/)
-  assert.match(source, /const armedUltra = ultraCapable && armed === true && savedEffort === 'max'/)
-  assert.match(source, /const displayed = preview \|\| \(armedUltra \? 'ultra' : savedEffort\)/)
-  assert.match(source, /const wire = id === 'ultra' \? 'max' : id/)
-  assert.match(source, /syncThrottleRef\.current\(armed === true && savedEffort === 'max' && ultraCapable\)/)
-  // 原生档位按 order 升序，Ultra 永远排在 max 之后；适配器若自带 ultra 也不会重复。
-  assert.match(source, /filter\(e => order\.includes\(e\.id\) && e\.id !== 'ultra'\)/)
+  assert.match(source,/const nativeEfforts/)
+  assert.doesNotMatch(source,/order\.includes\(e\.id\)/)
+  assert.match(source,/const ULTRA = '@effort-slider\/ultra'/)
+  assert.match(source,/const wire=id===ULTRA\?'max':id/)
   assert.match(source, /rail\[data-effort="medium"\] \.dsh-codex-reasoning-effort-slider-fill\{background:linear-gradient\(90deg,#2dd4bf 0%,#0d9488 100%\)\}/)
   assert.match(source, /rail\[data-effort="xhigh"\] \.dsh-codex-reasoning-effort-slider-fill\{background:linear-gradient\(90deg,#a78bfa 0%,#7c3aed 100%\)\}/)
   assert.match(source, /popup\[data-effort="medium"\] .*heading\{color:#0d9488\}/)
@@ -63,7 +57,7 @@ test('fast mode drifts the spark dots on the compositor, high faster than low', 
   assert.match(source, /const span = current\.ultra \? 1200 : isMax \? 800 : 600/)
   assert.match(source, /const eased = accelerating \? 1 \+ c3 \* q \* q \* q \+ c1 \* q \* q : p \* p \* \(3 - 2 \* p\)/)
   assert.match(source, /seconds\.toFixed\(2\) \+ 's'/)
-  assert.match(source, /effort: displayed/)
+  assert.match(source, /effort: visualEffort/)
   assert.ok(!source.includes('m.travel'), 'the per-frame particle travel must be gone; CSS owns the drift')
   assert.ok(/paintDots\(width\)/.test(source), 'the dot sprite must be painted once, not every frame')
 })
@@ -122,51 +116,25 @@ test('stop dots are solid and dragging tracks the finger before snapping', () =>
   assert.ok(source.includes('{transition:none}'))
 })
 
-test('ultra stop arms the throttle and the bolt toggles a real fast-mode prompt', () => {
-  assert.match(source, /'\/effort-slider\/state'/)
-  assert.match(source, /THROTTLE_EFFORT = 'max'/)
-  assert.match(source, /writeHostState\(sessionId, desired, desired \? THROTTLE_EFFORT : undefined\)/)
-  assert.match(source, /readHostState\(sessionId\)/)
-  assert.match(source, /setArmed\(payload\.enabled === true\)/)
-  assert.match(source, /writeFastState\(targetSession, nextFast\)/)
-  assert.match(source, /setFast\(payload\.fast === true\)/)
+test('prompt modes use a single acknowledged Remote write',()=>{
+  assert.match(source,/writeHostState\(sessionId,patch\)/)
+  assert.match(source,/acceptState\(payload\)/)
+  assert.match(source,/patch:\{fast:false,enabled:false\}/)
+  assert.match(source,/setError\(String\(cause/)
 })
-
-test('reset to default also clears the host fast record and rolls back on failure', () => {
-  assert.match(
-    source,
-    /onClick: \(\) => \{\s*const previousFast = fast;\s*const targetSession = sessionId;\s*const seq = \+\+fastWriteSeqRef\.current;\s*setFast\(false\);\s*setArmed\(false\);\s*if \(targetSession\) \{\s*writeFastState\(targetSession, false\)\.then\(/,
-    'reset must POST fast:false, not only flip the local state',
-  )
-  assert.match(
-    source,
-    /writeFastState\(targetSession, false\)\.then\(payload => \{[^]*?setFast\(payload\.fast === true\)/,
-    'reset must adopt the host answer, like the bolt toggle does',
-  )
-  assert.match(
-    source,
-    /setFast\(previousFast\);\s*setError\(t\('failed'\)\)/,
-    'a failed host write must restore the previous Fast state and surface an error',
-  )
-})
-
 test('busy probe reads the real session snapshot instead of the removed turnOf helpers', () => {
   assert.match(source, /probe\.binding\(key\)/)
   assert.match(source, /face\.getSnapshot\(\)/)
   assert.match(source, /typeof snapshot\.running === 'boolean'\) return snapshot\.running/)
 })
 
-test('a stop picked mid-turn queues the full selection and keeps its preview', () => {
-  assert.match(source, /const deferTimerRef = useRef\(null\)/)
-  assert.match(source, /pendingRef\.current = next/)
-  assert.match(source, /function scheduleDeferredCommit\(\)/)
-  assert.match(source, /void commit\(target\)/)
-  assert.match(source, /if \(await sessionBusy\(\)\) return;/)
-  assert.match(source, /if \(!queued\) \{ setPreview\(null\); previewRef\.current = null; \}/)
-  assert.match(source, /stopDeferTimer\(\);\s*pendingRef\.current = null;/, 'session change and unmount must clear the queue')
+test('a stop picked mid-turn queues full native selection and prompt flags',()=>{
+  assert.match(source,/pendingRef\.current=combined/)
+  assert.match(source,/await sessionBusy\(\)/)
+  assert.match(source,/await select\(job\.selection\)/)
+  assert.match(source,/await writeHostState\(sessionId,patch\)/)
 })
-
-test('client bundle only talks to the loopback host route and same-origin', () => {
-  assert.equal((source.match(/fetch\(/g) ?? []).length, 2, 'GET + POST helpers are expected')
-  assert.match(source, /credentials: 'same-origin'/)
+test('client only uses authenticated native Remote and no fetch route',()=>{
+  assert.doesNotMatch(source,/fetch\(|\/effort-slider\/state/)
+  assert.match(source,/ctx\.remote\.\$mount/)
 })

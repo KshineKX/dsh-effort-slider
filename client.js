@@ -8,34 +8,34 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-codex-reasoning-effort-slider';
     // apply(ctx) 的 ctx 不会进入组件作用域，宿主服务通过这个模块级引用桥接。
     const sessionsRef = { current: undefined };
-    // 本插件自己的 Host 半：/effort-slider/state 记录两条按会话的状态——
-    // 「最右档已装填 → 注入预算无上限」和「快速模式 → 注入速度优先提示」。
-    const ROUTE_STATE = '/effort-slider/state';
-    const THROTTLE_EFFORT = 'max';
-    function postHostState(body) {
-      return fetch(ROUTE_STATE, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify(body)
-      }).then(response => response.json()).then(payload => {
-        if (!payload || payload.ok !== true) throw new Error('host rejected the switch');
-        return payload;
-      });
-    }
-    function readHostState(sessionId) {
-      return fetch(ROUTE_STATE + '?sessionId=' + encodeURIComponent(sessionId), {
-        headers: { accept: 'application/json' }, credentials: 'same-origin'
-      }).then(response => response.json()).then(payload => payload && payload.ok === true ? payload : undefined);
-    }
-    function writeHostState(sessionId, enabled, topEffortId) {
-      const body = { sessionId, enabled: enabled === true };
-      if (enabled === true && typeof topEffortId === 'string' && topEffortId.length > 0) body.topEffortId = topEffortId;
-      return postHostState(body);
-    }
-    function writeFastState(sessionId, fast) {
-      return postHostState({ sessionId, fast: fast === true });
-    }
+/** Shared wire contract, embedded in the client at build time. No custom HTTP route. */
+function effortRemoteContribution(z) {
+  const text = (limit) => z.string().min(1).max(limit)
+  const selection = z.object({ provider: text(256), model: text(256), reasoningEffort: text(64) }).strict()
+  const sessionId = text(200)
+  const state = z.object({ enabled: z.boolean(), fast: z.boolean(), pluginEnabled: z.boolean(), selection: selection.nullable() }).strict()
+  const patch = z.object({ enabled: z.boolean().optional(), fast: z.boolean().optional(), selection: selection.optional() }).strict()
+  const make = (method, parameters) => ({
+    id: `dsh-effort-slider#effortSlider/${method}`, service: 'effortSlider', namespace: 'effortSlider', method,
+    invocation: { kind: 'direct' }, parameters: parameters.map(([name, schema]) => ({name, wire:name, source:'json', codec:{mode:'strict',typeSymbol:`dsh-effort-slider#${name}`,create:()=>schema}})),
+    result: { mode:'strict', typeSymbol:'dsh-effort-slider#State', create:()=>state },
+  })
+  return { package:'dsh-effort-slider', descriptors:[make('read',[['sessionId',sessionId]]),make('write',[['sessionId',sessionId],['patch',patch]])] }
+}
+
+    const ULTRA = '@effort-slider/ultra';
+    const remoteRef = { current: undefined, ready: undefined };
+    const remoteState = async (method, ...args) => {
+      if (!remoteRef.current && remoteRef.ready) await remoteRef.ready;
+      const service = remoteRef.current;
+      if (!service) throw Error('Effort slider Remote unavailable');
+      const result = await service[method](...args);
+      if (!result?.ok) throw Error(result?.error?.message || 'Effort slider request failed');
+      return result.value;
+    };
+    const readHostState = sessionId => remoteState('read', sessionId);
+    const writeHostState = (sessionId, patch) => remoteState('write', sessionId, patch);
+    const sameRoute = (a,b) => a && b && a.provider === b.provider && a.model === b.model && a.reasoningEffort === b.reasoningEffort;
     const zh = {
       choose: '选择模型', effort: '思考等级', fast: '快速模式', usage: '优先交付，减少发散', visual: '(注入快速提示词)',
       reset: '重置为默认', warning: '更快消耗使用额度', model: '切换模型', back: '返回',
@@ -49,7 +49,8 @@ window.__ModuleLoader__.load({
       retry: 'Retry', busy: 'Switching', failed: 'Selection failed', unavailable: 'Model selection unavailable'
     };
     const labels = { off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max', ultra: 'Ultra' };
-    const order = ['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+    const labelOf = (effort, id, fallback) => effort?.name || labels[id] || id || fallback || '';
+
     const styles = `
       .dsh-codex-reasoning-effort-slider-root{position:relative;display:inline-flex;font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0}
       .dsh-codex-reasoning-effort-slider-root *,.dsh-codex-reasoning-effort-slider-popup *{box-sizing:border-box;corner-shape:round}
@@ -171,35 +172,32 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('');
       const [busy, setBusy] = useState(false);
       // Ultra 是 UI 合成档：wire 值仍是 max，armed 决定 Host 是否注入预算提示词。
-      const [armed, setArmed] = useState(false);
+      const [hostState, setHostState] = useState(undefined);
       const rootRef = useRef(null), popupRef = useRef(null), railRef = useRef(null);
       const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);
       const previewRef = useRef(null), dragRef = useRef(false), dragPointerRef = useRef(null), mountedRef = useRef(true);
       const busyRef = useRef(false);
-      const lockedRef = useRef(false);
       const pendingRef = useRef(null);
       const deferTimerRef = useRef(null);
-      const retryRef = useRef(0);
-      const fastWriteSeqRef = useRef(0);
       const timersRef = useRef([]);
       const latest = useRef({});
       const hostRef = useRef(undefined);
-      const syncThrottleRef = useRef(() => {});
+      const generation = useRef(0);
       const selection = state.pending || state.current;
       const group = state.groups.find(g => g.id === selection?.provider);
       const model = group?.models.find(m => m.id === selection?.model);
-      const efforts = (model?.reasoning?.efforts || []).filter(e => order.includes(e.id) && e.id !== 'ultra')
-        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-      // Ultra = max 之上的合成档（wire 仍是 max）：任何声明了 max 的路由都显示 Ultra。
-      // 注入哪些文案由 Host 按 provider 选择（DeepSeek 用预算无上限，其余用中立文案）。
-      const ultraCapable = efforts.some(e => e.id === 'max');
-      if (ultraCapable) efforts.push({ id: 'ultra', name: 'Ultra' });
+      const nativeEfforts = (model?.reasoning?.efforts || []).filter(e => typeof e.id === 'string' && e.id.length > 0);
+      const efforts = [...nativeEfforts];
+      const ultraCapable = hostState?.pluginEnabled === true && efforts.some(e => e.id === 'max') && !efforts.some(e => e.id === ULTRA);
+      if (ultraCapable) efforts.push({id:ULTRA,name:efforts.some(e=>e.id==='ultra') ? 'Max + Ultra prompt' : 'Ultra'});
       const savedEffort = selection?.reasoningEffort || model?.reasoning?.defaultEffort;
-      const armedUltra = ultraCapable && armed === true && savedEffort === 'max';
-      const displayed = preview || (armedUltra ? 'ultra' : savedEffort);
+      const savedRoute = selection ? {...selection,reasoningEffort:savedEffort} : undefined;
+      const armedUltra = ultraCapable && hostState?.enabled === true && sameRoute(hostState.selection,savedRoute);
+      const displayed = preview || (armedUltra ? ULTRA : savedEffort);
       const index = Math.max(0, efforts.findIndex(e => e.id === displayed));
       const fraction = efforts.length > 1 ? index / (efforts.length - 1) : 0;
-      const ultra = displayed === 'ultra';
+      const ultra = displayed === ULTRA;
+      const visualEffort = ultra ? 'ultra' : displayed;
       const modelName = model?.name || selection?.model || t('choose');
       // 回合进行中宿主会把 reasoningEffort 钉在本次 prompt 上；这时提交新档位会让已保存的
       // thinking 块与随后请求的档位不匹配，API 会拒掉整段历史（content[].thinking 必须原样回传）。
@@ -207,42 +205,22 @@ window.__ModuleLoader__.load({
       const running = Boolean(locked || state.pending);
       const disabled = Boolean(locked || !available || running);
       const motion = useRef({ speed: 0, from: 0, target: 0, changedAt: 0, travel: 0, burst: 0 });
-      latest.current = { open: present, fast, ultra, pane, disabled, effort: displayed, position: fraction, sessionId };
+      latest.current = { open: present, fast, ultra, pane, disabled, locked, available, effort: visualEffort, position: fraction, sessionId, savedRoute, nativeSelection:state.current };
 
-      // 「最右档 = 火力全开」：effort 为 max 时让 Host 注入预算无上限，离开 max 立刻解除。
-      // 快速模式是独立开关：Host 端另有一段「速度优先」提示，可与任意档位组合。
-      // 两者都按 live selection / Host 记录对账，所以从 /model 命令弹窗改档也能保持一致。
-      function syncThrottle(want) {
-        if (!sessionId) return;
-        const desired = want === true;
-        const host = hostRef.current;
-        if (host !== undefined && host.enabled === desired) return;
-        hostRef.current = { ...host, enabled: desired, topEffortId: desired ? THROTTLE_EFFORT : host ? host.topEffortId : undefined };
-        writeHostState(sessionId, desired, desired ? THROTTLE_EFFORT : undefined).then(payload => {
-          hostRef.current = { ...hostRef.current, enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined };
-          setArmed(payload.enabled === true);
-        }).catch(() => { hostRef.current = host; });
-      }
-      syncThrottleRef.current = syncThrottle;
+      const acceptState = payload => {
+        hostRef.current = payload; setHostState(payload); setFast(payload.fast === true);
+      };
       useEffect(() => {
-        if (!sessionId) return undefined;
-        let alive = true;
-        readHostState(sessionId).then(payload => {
-          if (!alive || !payload) return;
-          hostRef.current = { enabled: payload.enabled === true, topEffortId: payload.topEffortId || undefined, fast: payload.fast === true };
-          setFast(payload.fast === true);
-          setArmed(payload.enabled === true);
-        }).catch(() => {});
-        return () => { alive = false; };
-      }, [sessionId]);
-      // 注入只在「DeepSeek 路由 + 选中 max + 本会话 armed」时装填；选 Max/更低档、
-      // 或切到非 DeepSeek 模型都会自动解除。
+        if (!sessionId || !available) return;
+        let alive = true; const ticket=generation.current;
+        readHostState(sessionId).then(payload => {if(alive && ticket===generation.current && !busyRef.current) acceptState(payload)}).catch(() => {if(alive && ticket===generation.current && !busyRef.current) setError(t('failed'))});
+        return () => {alive=false};
+      }, [sessionId, available, open]);
+      // A change made through /model must disarm the old route. Do not act while the directory is loading/pending.
       useEffect(() => {
-        syncThrottleRef.current(armed === true && savedEffort === 'max' && ultraCapable);
-      }, [armed, savedEffort, ultraCapable, sessionId]);
-      useEffect(() => {
-        if (!ultraCapable && armed === true) setArmed(false);
-      }, [ultraCapable, armed]);
+        if (!hostState?.enabled || !savedRoute || state.pending || sameRoute(hostState.selection,savedRoute) || busyRef.current || pendingRef.current) return;
+        enqueue({patch:{enabled:false}});
+      }, [savedRoute?.provider, savedRoute?.model, savedRoute?.reasoningEffort, hostState?.enabled, state.pending]);
 
       // 运行中被挂起的操作：等回合结束再补提交，而不是直接丢掉用户的意图。
       useEffect(() => {
@@ -256,7 +234,7 @@ window.__ModuleLoader__.load({
       useEffect(() => () => {
         stopDeferTimer();
         pendingRef.current = null;
-        fastWriteSeqRef.current += 1;
+        generation.current += 1;
       }, [sessionId]);
       useLayoutEffect(() => {
         if (open) {
@@ -287,8 +265,8 @@ window.__ModuleLoader__.load({
         const before = previewRef.current || savedEffort;
         previewRef.current = id;
         setPreview(id);
-        if (id === 'ultra' && before !== 'ultra') enterUltra();
-        else if (id !== 'ultra') {
+        if (id === ULTRA && before !== ULTRA) enterUltra();
+        else if (id !== ULTRA) {
           timersRef.current.forEach(clearTimeout);
           motion.current.burst = 0;
           setMessage(false);
@@ -299,7 +277,7 @@ window.__ModuleLoader__.load({
       async function sessionBusy() {
         const probe = sessionsRef.current;
         const key = sessionId;
-        if (!probe || key === undefined) return false;
+        if (!probe || key === undefined || latest.current.locked) return true;
         try {
           // DSH 0.2.x 的 ISessions 没有 turnOf/state/isRunning；真实运行状态在
           // binding(id).session（SessionFace = ISession & ObservableSnapshot<SessionSnapshot>）里。
@@ -314,87 +292,67 @@ window.__ModuleLoader__.load({
           if (typeof probe.get === 'function') return Boolean(probe.get(key)?.turn);
           if (typeof probe.isRunning === 'function') return Boolean(probe.isRunning(key));
           if (typeof probe.running === 'function') return Boolean(probe.running(key));
-        } catch { return false; }
-        return false;
+        } catch { return true; }
+        return true;
       }
       function stopDeferTimer() {
         if (deferTimerRef.current !== null) { clearInterval(deferTimerRef.current); deferTimerRef.current = null; }
       }
-      // 回合进行中只记住完整目标选择（provider/model/effort）；只存 effort 会丢模型。
+      // Keep one complete intent per session: native selection first, then prompt flags.
       function scheduleDeferredCommit() {
-        if (deferTimerRef.current !== null) return;
-        deferTimerRef.current = setInterval(async () => {
-          const target = pendingRef.current;
-          if (!target) { stopDeferTimer(); return; }
-          if (busyRef.current) return;
-          if (await sessionBusy()) return;
-          if (pendingRef.current !== target) return;
-          pendingRef.current = null;
-          stopDeferTimer();
-          lockedRef.current = true;
-          void commit(target);
-        }, 1200);
+        if(deferTimerRef.current !== null) return;
+        deferTimerRef.current = setInterval(async()=>{
+          if(!pendingRef.current){stopDeferTimer();return}
+          if(busyRef.current || await sessionBusy()) return;
+          const next=pendingRef.current; pendingRef.current=null; stopDeferTimer(); void commit(next);
+        },1200);
       }
-      async function commit(next) {
-        if (!next) return;
-        if (busyRef.current) return;
-        if (disabled) { pendingRef.current = next; scheduleDeferredCommit(); return; }
-        busyRef.current = true;
-        setBusy(true);
-        setError('');
-        let queued = false;
+      function enqueue(job){
+        if (!latest.current.available || !sessionId) return;
+        const previous=pendingRef.current;
+        const combined={...previous,...job,patch:{...previous?.patch,...job.patch}};
+        if(busyRef.current){pendingRef.current=combined;scheduleDeferredCommit();return}
+        pendingRef.current=null; stopDeferTimer(); void commit(combined);
+      }
+      async function commit(job){
+        if(!job || busyRef.current) return;
+        busyRef.current=true;setBusy(true);setError('');
+        const token=++generation.current;
+        const alive=()=>mountedRef.current && generation.current===token && latest.current.sessionId===sessionId;
+        let queued=false;
         try {
-          // 走到这里才发现回合已经开始：完整保留目标选择，等回合结束再提交。
-          if (await sessionBusy()) {
-            queued = true;
-            pendingRef.current = next;
-            scheduleDeferredCommit();
-            return;
+          if(await sessionBusy()) {queued=true;pendingRef.current={...job,...pendingRef.current,patch:{...job.patch,...pendingRef.current?.patch}};scheduleDeferredCommit();return}
+          if(!alive()) return;
+          if(job.selection && !sameRoute(job.selection,latest.current.nativeSelection)){
+            const result=await select(job.selection);
+            if(!result?.ok) throw Error(result?.error?.message||t('failed'));
           }
-          const result = await select(next);
-          if (result && !result.ok) throw new Error(result.error?.message || t('failed'));
-          if (result === undefined) throw new Error(t('unavailable'));
-          retryRef.current = 0;
-          if (pendingRef.current === next) pendingRef.current = null;
-        } catch (cause) {
-          const message = String(cause && cause.message || '');
-          // 宿主重启/连接重建时，DSH 客户端会把 selectModel 报成 “Failed to fetch”。
-          // 传输层失败先静默重试两次，不把原始 client api 报错甩给用户。
-          if (/failed to fetch|network|load failed|fetch/i.test(message) && retryRef.current < 2) {
-            retryRef.current += 1;
-            queued = true;
-            pendingRef.current = next;
-            scheduleDeferredCommit();
-            return;
+          if(!alive())return;
+          if(Object.keys(job.patch||{}).length && hostRef.current?.pluginEnabled===true) {
+            const patch={...job.patch};
+            if(patch.enabled===true) patch.selection=job.selection || latest.current.savedRoute;
+            // Native selection was acknowledged; host independently checks its actual route and idle status.
+            const payload=await writeHostState(sessionId,patch);
+            if(alive()) acceptState(payload);
           }
-          retryRef.current = 0;
-          queued = false;
-          if (pendingRef.current === next) { pendingRef.current = null; stopDeferTimer(); }
-          if (mountedRef.current) { setPreview(null); previewRef.current = null; setError(message || t('failed')); }
+        } catch(cause){
+          if(alive()){
+            setError(String(cause?.message || t('failed')));
+            try{const payload=await readHostState(sessionId);if(alive())acceptState(payload)}catch{}
+          }
         } finally {
-          busyRef.current = false;
-          if (mountedRef.current) {
-            setBusy(false);
-            // 挂起的操作保留预览，让用户看到意图已被接住；提交完成或失败后才清掉。
-            if (!queued) { setPreview(null); previewRef.current = null; }
+          if(alive()){
+            busyRef.current=false;setBusy(false);
+            if(pendingRef.current) scheduleDeferredCommit();
+            else if(!queued){setPreview(null);previewRef.current=null}
           }
         }
       }
-      function chooseEffort(id) {
-        if (!selection || busyRef.current || !efforts.some(e => e.id === id)) return;
-        // Ultra 是合成档：wire 值仍是 max，armed 开关决定是否注入提示词。
-        const wire = id === 'ultra' ? 'max' : id;
-        // 运行中不落盘：先记住完整的意图，回合结束后由轮询补提交。
+      function chooseEffort(id){
+        if(!selection || busyRef.current || !efforts.some(e=>e.id===id)) return;
+        const wire=id===ULTRA?'max':id;
         showEffort(id);
-        setArmed(id === 'ultra');
-        if (wire === savedEffort) {
-          pendingRef.current = null;
-          stopDeferTimer();
-          previewRef.current = null;
-          setPreview(null);
-          return;
-        }
-        void commit({ ...selection, reasoningEffort: wire });
+        enqueue({selection:{...selection,reasoningEffort:wire},patch:{enabled:id===ULTRA}});
       }
       function close() {
         discardDrag();
@@ -591,12 +549,11 @@ window.__ModuleLoader__.load({
         if (disabled || busyRef.current) return;
         const same = selection?.provider === provider && selection?.model === nextModel.id;
         const id = same ? savedEffort : nextModel.reasoning?.defaultEffort;
-        if (!same) setArmed(false);
         setPane('effort');
         timersRef.current.forEach(clearTimeout);
         motion.current.burst = 0;
         setMessage(false);
-        void commit({ provider, model: nextModel.id, ...(id ? { reasoningEffort: id } : {}) });
+        enqueue({selection:{provider,model:nextModel.id,...(id?{reasoningEffort:id}:{})},patch:{enabled:false}});
       }
       function modelKeyDown(event) {
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -611,8 +568,8 @@ window.__ModuleLoader__.load({
       }
       const classes = `dsh-codex-reasoning-effort-slider-popup${!open ? ' closed' : ''}${ultra ? ' ultra' : ''}${fast ? ' fast-mode' : ''}${message ? ' message' : ''}${running ? ' locked' : ''}`;
       const status = error || state.error || '';
-      const currentLabel = labels[displayed] || state.retainedEffort || '';
-      const triggerLabel = labels[displayed] || state.retainedEffort || '';
+      const currentLabel = labelOf(efforts.find(e=>e.id===displayed),displayed,state.retainedEffort);
+      const triggerLabel = currentLabel;
       const pendingStop = preview !== null && preview !== savedEffort;
       const modelCount = state.groups.reduce((count, provider) => count + provider.models.length, 0);
       const menuHeight = 34 + Math.max(1, modelCount) * 30 + (state.groups.length > 1 ? state.groups.length * 22 : 0);
@@ -631,28 +588,11 @@ window.__ModuleLoader__.load({
         !state.groups.length ? h('div', { className: 'dsh-codex-reasoning-effort-slider-status' }, state.status === 'loading' ? t('loading') : t('empty')) : null);
       // 弹层必须 portal 到 body：聊天面板带 backdrop-filter 时会给 position:fixed 的后代
       // 重新创建包含块，弹层会按面板坐标漂移。
-      const popupNode = h('section', { className: classes, ref: popupRef, role: 'dialog', 'data-effort': displayed || '', 'aria-label': pane === 'models' ? t('model') : t('effort'),
+      const popupNode = h('section', { className: classes, ref: popupRef, role: 'dialog', 'data-effort': visualEffort || '', 'aria-label': pane === 'models' ? t('model') : t('effort'),
         'aria-hidden': !open, inert: !open ? '' : undefined, style: { '--dsh-codex-reasoning-effort-slider-height': `${pane === 'models' ? menuHeight : 104}px` } },
           modelsView,
           h('div', { className: `dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-main${pane !== 'effort' ? ' hidden' : ''}`, inert: pane !== 'effort' ? '' : undefined },
-            h('button', { className: `dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-fast${fast ? ' active' : ''}`, 'aria-label': t('fast'), 'aria-pressed': fast, onClick: () => {
-                const previousFast = fast;
-                const targetSession = sessionId;
-                const seq = ++fastWriteSeqRef.current;
-                const nextFast = !fast;
-                setFast(nextFast);
-                if (targetSession) {
-                  writeFastState(targetSession, nextFast).then(payload => {
-                    if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;
-                    hostRef.current = { ...hostRef.current, fast: payload.fast === true };
-                    setFast(payload.fast === true);
-                  }).catch(() => {
-                    if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;
-                    setFast(previousFast);
-                    setError(t('failed'));
-                  });
-                }
-              } },
+            h('button',{className:`dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-fast${fast?' active':''}`,'aria-label':t('fast'),'aria-pressed':fast,disabled:busy||!hostState?.pluginEnabled,onClick:()=>enqueue({patch:{fast:!fast}})},
               h('svg', { className: 'dsh-codex-reasoning-effort-slider-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
                 h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' },
@@ -661,29 +601,13 @@ window.__ModuleLoader__.load({
               h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose'), icon('chevron', true)),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, modelName)),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-warning' }, h('span', null, t('warning'))),
-            h('button', { className: 'dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-reset', disabled: busy || !model?.reasoning, 'aria-label': t('reset'),
-              onClick: () => {
-                const previousFast = fast;
-                const targetSession = sessionId;
-                const seq = ++fastWriteSeqRef.current;
-                setFast(false);
-                setArmed(false);
-                if (targetSession) {
-                  writeFastState(targetSession, false).then(payload => {
-                    if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;
-                    hostRef.current = { ...hostRef.current, fast: payload.fast === true };
-                    setFast(payload.fast === true);
-                  }).catch(() => {
-                    if (!mountedRef.current || seq !== fastWriteSeqRef.current || latest.current.sessionId !== targetSession) return;
-                    setFast(previousFast);
-                    setError(t('failed'));
-                  });
-                }
-                chooseEffort(model?.reasoning?.defaultEffort);
-              }
-            }, icon('reset'), h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' }, t('reset'))),
+            h('button',{className:'dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-reset',disabled:busy||!selection,'aria-label':t('reset'),onClick:()=>{
+              const id=model?.reasoning?.defaultEffort;
+              if(id) showEffort(id);
+              enqueue({...(id?{selection:{...selection,reasoningEffort:id}}:{}),patch:{fast:false,enabled:false}});
+            }},icon('reset'),h('span',{className:'dsh-codex-reasoning-effort-slider-tooltip',role:'tooltip'},t('reset'))),
             efforts.length ? h('div', { className: `dsh-codex-reasoning-effort-slider-rail${dragging ? ' dragging' : ''}`, ref: railRef,
-              'data-effort': displayed || '', 'data-locked': locked ? '' : undefined,
+              'data-effort': visualEffort || '', 'data-locked': locked ? '' : undefined,
               style: { '--dsh-codex-reasoning-effort-slider-pos': dragPos === null ? fraction : dragPos }, role: 'slider', tabIndex: 0,
               'aria-label': t('effort'), 'aria-valuemin': 0, 'aria-valuemax': efforts.length - 1,
               'aria-valuenow': index, 'aria-valuetext': currentLabel, 'aria-disabled': busy || disabled,
@@ -706,7 +630,7 @@ window.__ModuleLoader__.load({
               onClick: () => { setError(''); load(); } }, icon('reset', true))) : null);
       return h('div', { className: 'dsh-codex-reasoning-effort-slider-root', ref: rootRef, 'data-dsh-codex-reasoning-effort-slider-session': true },
         h('style', null, styles),
-        h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${displayed === 'ultra' ? ' ultra' : ''}`, 'data-effort': displayed || '', ref: triggerRef, disabled,
+        h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${ultra ? ' ultra' : ''}`, 'data-effort': visualEffort || '', ref: triggerRef, disabled,
           'aria-label': `${modelName} ${triggerLabel}${pendingStop ? ' · pending' : ''}`, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy || pendingStop,
           onClick: () => {
             if (open) close();
@@ -722,7 +646,15 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'modelDirectories', 'sessions', 'locale', 'remote', 'remote.session'],
       apply(ctx) {
-        ctx.effect(() => { sessionsRef.current = ctx.sessions; });
+        ctx.effect(() => { sessionsRef.current=ctx.sessions;return()=>{sessionsRef.current=undefined;}; });
+        ctx.inject(['remote.effortSlider'],scope=>{
+          const remote=scope.remote.effortSlider;remoteRef.current=remote;
+          scope.effect(()=>()=>{if(remoteRef.current===remote)remoteRef.current=undefined});
+        });
+        ctx.effect(()=>{
+          remoteRef.ready=ctx.remote.$mount(effortRemoteContribution(require('zod').z)).catch(()=>undefined);
+          return async()=>{const dispose=await remoteRef.ready;remoteRef.ready=undefined;if(typeof dispose==='function')await dispose()};
+        });
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
         ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
           name: 'conversation.input.model',
@@ -731,14 +663,14 @@ window.__ModuleLoader__.load({
           locale: NS,
           inject(sessionId) {
             const directory = ctx.modelDirectories.directoryFor(sessionId);
-            const available = ctx.sessions.subagentAddress(sessionId) === undefined;
+            const address=ctx.sessions.subagentAddress(sessionId); const available=address===undefined||address.mode==='continuable';
             return {
               available, directory: directory.store, sessionId,
               load: () => { if (available) directory.load().catch(() => {}); },
               select: selection => available ? directory.select(selection) : Promise.resolve(undefined)
             };
           }
-        }, Selector));
+        }, props=>h(Selector,{...props,key:props.sessionId})));
       }
     };
   }

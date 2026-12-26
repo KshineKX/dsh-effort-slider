@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.2.21（候选）
+
+- 适配 DSH 0.3.0-rc.5 / 0.4.0-alpha.2；保留全部原生思考档与独立的合成 Ultra。
+- 宿主鉴权 Remote 替代自定义 HTTP 路由，明确 owner/session 资源与运行状态检查。
+- 模型选择、Fast、Ultra、重置统一排队并按确认状态显示；旧未绑定 Ultra 迁移为关闭。
+- 注入严格绑定 provider/model/effort；失败不宣称已注入。
+
 ## 0.2.20
 
 - Ultra 回归所有路由：任何声明了 `max` 的模型（含 GPT `low/medium/high/xhigh/max`）都在最后追加 Ultra；

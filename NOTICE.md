@@ -9,7 +9,7 @@
 - 作者：Nachoneko_miao
 - 许可：MIT，Copyright (c) 2026 Nachoneko_miao
 - 使用方式：`scripts/build-client.mjs` 从 `vendor/codex-reasoning-effort-slider-client.js`
-  读取其单文件 bundle，替换模块 id、补上 `/effort-slider/state` 的 Host 同步、
+  读取其单文件 bundle，替换模块 id、补上 Host 原生鉴权 Remote 状态同步（0.2.21 替代旧 HTTP 路由）、
   以 `priority: -1` 显式 shadow 原生模型位，生成 `client.js`。UI 结构、CSS、粒子/流光动画、
   模型切换面板均来自该项目。
 - 有意偏离上游的几处（详见 README「相对上游的改动」）：
@@ -26,12 +26,12 @@
 - 项目：`lizilong1993/dsh-unlimited-effort`（MIT）
 - 复用了它的：composer slot 注册方式、`ctx.modelDirectories` 读取推理强度、每会话状态文件的
   原子写入与上限策略、loopback 状态路由、`systemPrompt.section` 按会话/档位动态注入的 gate 结构。
-  本仓库 `lib/state.js`、`lib/route.js`、`lib/gate.js` 是在其上的重写：改为记录「最右档 id」，
+  本仓库 `lib/state.js`、`lib/gate.js` 是在其上的重写（旧 `lib/route.js` 已移除）：记录精确模型和档位，
   并且只在请求实际处于该档时注入。
 
 ## 3. 其它
 
 - `RorschachXR/dsh-full-throttle`（仓库未声明许可证）：未复制其代码，仅参考了单文件对
   `window.__ModuleLoader__` 的打包形态与主题兼容 CSS 的写法（本插件已换用上面的 Codex 复刻实现）。
-- DeepSeek Harness 的插件 API、slot 体系、`systemPrompt` 与 `webServer` 服务均为其公开接口。
+- DeepSeek Harness 的插件 API、slot 体系、`systemPrompt` 与 Typert Remote 服务均为其公开接口。
 - 注入文本灵感来自 DSH 仓库 `docs/testing.zh.md` 的公开测试策略一节。

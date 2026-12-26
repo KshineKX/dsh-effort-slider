@@ -17,7 +17,7 @@ import path from 'node:path'
 import os from 'node:os'
 import zlib from 'node:zlib'
 
-const NEEDLES = ['你的用量是', '你处于快速模式']
+const NEEDLES = ['你的用量是', '你的 token 预算充足', '你处于快速模式']
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 
 /** DSH appends one zstd frame per batch; concatenate the decoded frames. */
@@ -91,7 +91,7 @@ for (const line of lines) {
   rows.push({
     seq: event.seq,
     time: new Date(event.time).toISOString(),
-    sections: found.map((needle) => (needle === NEEDLES[0] ? 'Ultra/预算无上限' : 'Fast/快速模式')),
+    sections: found.map((needle) => (needle === NEEDLES[2] ? 'Fast/快速模式' : 'Ultra/预算提示')),
     source: /"kind":"system-prompt"/.test(data) ? 'system-prompt' : 'unknown',
   })
 }
@@ -103,7 +103,7 @@ for (const row of rows) {
 }
 if (injected === 0) {
   console.log('')
-  console.log('No injected section in this log. Check the toggle state: GET /effort-slider/state?sessionId=<id>')
+  console.log('No injected section in this log. Check the acknowledged switch in the composer')
   console.log('or note that the log may only contain older requests.')
 }
 console.log('')
