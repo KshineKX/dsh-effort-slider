@@ -13,7 +13,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 ![效果预览](docs/preview.png)
 
-当前候选版本：0.2.21。适配 DSH 0.3.0-rc.5 至 0.4.0-alpha.2（Linux 实际宿主核验端点为 rc.5、alpha.2）；Windows Desktop 仍需实机验收。截图来自早期版本，动画保留。
+当前候选版本：0.2.22。兼容范围为 DSH 0.3.0-rc.5 至 0.4.0-rc.1；Windows Desktop 仍需实机验收。截图来自早期版本，动画保留。
 
 [本仓库](https://github.com/code-new-bie/dsh-effort-slider)；测试请使用明确的候选提交，正式发布后再更新主分支安装源。
 
@@ -61,7 +61,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 ## 安装
 
-要求 Node.js ≥ 22.19.0，DSH 0.3.0-rc.5 至 0.4.0-alpha.2。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
+要求 Node.js ≥ 22.19.0，DSH 0.3.0-rc.5 至 0.4.0-rc.1。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
 
 **方式一：插件管理页（推荐）**
 
