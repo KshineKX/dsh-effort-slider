@@ -82,3 +82,14 @@ test('failed Ultra write never claims active and shows failure',async()=>{
 });
 
 test('explicit max native selection when only adapter default is max',async()=>{const {h}=fixture({defaultEffort:'max'});delete h.snapshot.current.reasoningEffort;await h.settle();await h.key('End');assert.equal(h.selections.at(-1).reasoningEffort,'max');assert.equal(h.server.enabled,true)});
+
+test('a change through the now-visible native model control clears stale Ultra',async()=>{
+  const {h}=fixture({provider:'deepseek-official',effort:'high'});
+  await h.key('End');
+  assert.equal(h.server.enabled,true);
+  h.snapshot.current={...h.snapshot.current,reasoningEffort:'low'};
+  await h.rerender();
+  assert.equal(h.server.enabled,false);
+  assert.equal(h.rail()['aria-valuetext'],'Low');
+  assert.equal(h.selections.length,1,'native change is not overwritten');
+});

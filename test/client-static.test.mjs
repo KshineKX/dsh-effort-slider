@@ -62,9 +62,11 @@ test('fast mode drifts the spark dots on the compositor, high faster than low', 
   assert.ok(/paintDots\(width\)/.test(source), 'the dot sprite must be painted once, not every frame')
 })
 
-test('client bundle replaces the composer model seat through the documented priority rule', () => {
-  assert.match(source, /name: 'conversation\.input\.model'/)
-  assert.match(source, /priority: -1/)
+test('independent effort control leaves the official model seat and its extensions untouched', () => {
+  assert.match(source, /name: 'conversation\.input\.right'/)
+  assert.match(source, /id: 'effort-slider'/)
+  assert.doesNotMatch(source, /name: 'conversation\.input\.model'/)
+  assert.doesNotMatch(source, /priority: -1/)
 })
 
 test('client bundle copies the Codex replica structure', () => {

@@ -71,7 +71,7 @@ function loadBundle() {
   return mod
 }
 
-test('client bundle mounts the model seat and mounts native Remote', async () => {
+test('client bundle mounts a separate effort control and native Remote', async () => {
   const mod = loadBundle()
   const registrations = []
   const effects = []
@@ -90,7 +90,7 @@ test('client bundle mounts the model seat and mounts native Remote', async () =>
     },
     slots: {
       inject(name, fn) {
-        assert.equal(name, 'conversation.input.model')
+        assert.equal(name, 'conversation.input.right')
         fn()
       },
       register(options, component) {
@@ -101,8 +101,10 @@ test('client bundle mounts the model seat and mounts native Remote', async () =>
   }
   await mod.apply(ctx)
   assert.equal(registrations.length, 1)
-  assert.equal(registrations[0].options.name, 'conversation.input.model')
-  assert.equal(registrations[0].options.priority, -1)
+  assert.equal(registrations[0].options.name, 'conversation.input.right')
+  assert.equal(registrations[0].options.id, 'effort-slider')
+  assert.equal(registrations[0].options.priority, undefined)
+  assert.equal(registrations[0].options.children, undefined)
   assert.equal(typeof registrations[0].options.inject, 'function')
   assert.equal(typeof registrations[0].component, 'function')
   assert.ok(effects.length >= 2, 'sessions and locale are bridged through ctx.effect')

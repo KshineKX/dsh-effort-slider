@@ -63,7 +63,7 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-caption{display:var(--dsh-composer-model-text-display,inline);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .dsh-codex-reasoning-effort-slider-trigger.ultra .dsh-codex-reasoning-effort-slider-trigger-effort{color:#9c4ce3}
       .dsh-codex-reasoning-effort-slider-trigger-bolt{width:14px;height:16px;flex:none;fill:currentColor;stroke:currentColor;stroke-width:.7;stroke-linejoin:round;color:var(--dsw-alias-label-primary)}
-      .dsh-codex-reasoning-effort-slider-compact{display:var(--dsh-composer-model-icon-display,none)}
+      .dsh-codex-reasoning-effort-slider-compact{display:inline-flex;align-items:center;flex:none}
       .dsh-codex-reasoning-effort-slider-root button:disabled,.dsh-codex-reasoning-effort-slider-popup button:disabled{cursor:default;opacity:.5}
       .dsh-codex-reasoning-effort-slider-root button:focus-visible,.dsh-codex-reasoning-effort-slider-popup button:focus-visible,.dsh-codex-reasoning-effort-slider-rail:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:2px}
       .dsh-codex-reasoning-effort-slider-popup{font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0;position:fixed;bottom:var(--dsh-codex-reasoning-effort-slider-bottom,40px);left:var(--dsh-codex-reasoning-effort-slider-left,12px);width:272px;max-width:calc(100vw - 24px);height:var(--dsh-codex-reasoning-effort-slider-height,104px);max-height:calc(100vh - var(--dsh-codex-reasoning-effort-slider-bottom,40px) - 12px);padding:0;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));border-radius:14px;box-shadow:var(--dsw-elevation-panel);backdrop-filter:var(--dsw-menu-backdrop-filter);z-index:1100;transform-origin:bottom left;transition:opacity .18s ease,transform .18s ease,height .2s cubic-bezier(.2,.8,.2,1),visibility 0s}
@@ -153,12 +153,16 @@ function effortRemoteContribution(z) {
         chevron: 'm9 18 6-6-6-6', down: 'm6 9 6 6 6-6',
         reset: 'M3 11a9 9 0 1 1 2.6 7M3 4v7h7',
         check: 'm20 6-11 11-5-5', back: 'm15 18-6-6 6-6',
-        model: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5'
+        model: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5', effort: 'M4 7h16M4 17h16M9 4v6M15 14v6'
       };
       return h('svg', { className: `dsh-codex-reasoning-effort-slider-icon${small ? ' dsh-codex-reasoning-effort-slider-small' : ''}`, viewBox: '0 0 24 24', 'aria-hidden': true },
         h('path', { d: paths[name] || paths.model }));
     }
-    function Selector({ directory, load, select, available, locked, sessionId, t }) {
+    function Selector({ directory, load, select, available, locked: ownerLocked, sessionId, t, useSession }) {
+      // The right-side slot has no locked owner prop. The session snapshot
+      // supplies the removal/error guard; sessionBusy and the host still gate writes.
+      const unavailableSession = useSession?.(s => s.removed || s.openState === 'error');
+      const locked = Boolean(ownerLocked || unavailableSession);
       const state = useSyncExternalStore(fn => directory.subscribe(fn), () => directory.getSnapshot());
       const [open, setOpen] = useState(false);
       const [present, setPresent] = useState(false);
@@ -631,16 +635,16 @@ function effortRemoteContribution(z) {
       return h('div', { className: 'dsh-codex-reasoning-effort-slider-root', ref: rootRef, 'data-dsh-codex-reasoning-effort-slider-session': true },
         h('style', null, styles),
         h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${ultra ? ' ultra' : ''}`, 'data-effort': visualEffort || '', ref: triggerRef, disabled,
-          'aria-label': `${modelName} ${triggerLabel}${pendingStop ? ' · pending' : ''}`, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy || pendingStop,
+          'aria-label': `${t('effort')} · ${triggerLabel}${pendingStop ? ' · pending' : ''}`, title: t('effort'), 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy || pendingStop,
           onClick: () => {
             if (open) close();
             else { setPane(model ? 'effort' : 'models'); setOpen(true); load(); }
           }
         }, fast ? h('svg', { className: 'dsh-codex-reasoning-effort-slider-trigger-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
           h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })) : null,
-        h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('model')),
-        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' }, modelName,
-          triggerLabel ? h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, ` ${triggerLabel}`) : null), icon('down', true)),
+        h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('effort', true)),
+        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' },
+          h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, triggerLabel || t('effort'))), icon('down', true)),
         typeof document !== 'undefined' ? ReactDOM.createPortal(popupNode, document.body) : popupNode);
     }
     return {
@@ -656,10 +660,9 @@ function effortRemoteContribution(z) {
           return async()=>{const dispose=await remoteRef.ready;remoteRef.ready=undefined;if(typeof dispose==='function')await dispose()};
         });
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
-        ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
-          name: 'conversation.input.model',
-          // single slot 的官方替换方式：不同 priority 可共存，最低的渲染。
-          priority: -1,
+        ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+          name: 'conversation.input.right',
+          id: 'effort-slider',
           locale: NS,
           inject(sessionId) {
             const directory = ctx.modelDirectories.directoryFor(sessionId);

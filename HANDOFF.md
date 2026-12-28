@@ -1,4 +1,4 @@
-# HANDOFF · dsh-effort-slider 0.2.22
+# HANDOFF · dsh-effort-slider 0.2.23
 
 ## 适配范围
 
@@ -10,7 +10,7 @@
 - `lib/remote-contract.js` 为双端共享 wire schema；`typert.js` 为 Host 描述；`lib/remote-service.js` 通过宿主 Remote owner/session resource 鉴权。删除旧 HTTP route。
 - `index.js` 注册两个 systemPrompt.section 与 Remote 控制器。控制器校验会话存在、Host Agent idle，且 Ultra 必须匹配真实 max provider/model。Fast 独立；两者不会改模型 API 配置或授权。
 - `lib/state.js` 原子写版本 3，保留既有 Fast，旧未绑定 Ultra 自动解除；最多 256 条。`lib/gate.js` 以真实捕获 route/effort 为准。
-- 模型选择和提示词状态串行提交，回合运行时排队；Host 写入失败不显示已生效；会话切换使用 React key 隔离。原生入口 shadow 是既有取舍，原生子 slot 扩展的交互仍可能被覆盖。
+- 模型选择和提示词状态串行提交，回合运行时排队；Host 写入失败不显示已生效；会话切换使用 React key 隔离。不再 shadow 原生模型位，使用 `conversation.input.right` 独立控件；官方模型菜单及团队开关完整保留。
 
 ## 验证
 
