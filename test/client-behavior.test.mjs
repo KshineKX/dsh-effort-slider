@@ -14,7 +14,8 @@ test('running turn defers a stop and submits it after completion',async()=>{cons
 test('queued preview matches the requested stop before the turn ends',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('Home');assert.equal(h.rail()['aria-valuetext'],'Off')});
 test('the newest queued stop wins',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('ArrowLeft');await h.key('ArrowLeft');setRunning(false);await h.tick();assert.equal(h.selections.length,1);assert.equal(h.selections[0].reasoningEffort,'low')});
 test('unmount clears the deferral timer',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('Home');assert.ok(h.timers>0);h.unmount();assert.equal(h.timers,0)});
-test('a mid-turn model switch must retain the target model when queued',async()=>{const {h,setRunning}=fixture();h.snapshot.groups[0].models.push({id:'model-b',name:'Other',reasoning:{defaultEffort:'low',efforts:['off','low','high','max'].map(id=>({id}))}});await h.settle();setRunning(true);await h.click('model-link');await h.clickModel('model-b');assert.equal(h.selections.length,0);setRunning(false);await h.tick();assert.equal(h.selections.length,1);assert.equal(h.selections[0].model,'model-b');assert.equal(h.selections[0].provider,'provider-a');assert.equal(h.selections[0].reasoningEffort,'low')});
+test('closing the native pane retains a queued effort change',async()=>{const {h,setRunning}=fixture();await h.setPaneOpen(true);setRunning(true);await h.key('End');assert.equal(h.server.enabled,false);await h.setPaneOpen(false);setRunning(false);await h.tick();assert.equal(h.server.enabled,true);await h.setPaneOpen(true);assert.equal(h.rail()['aria-valuetext'],'Ultra');assert.equal(h.summary(),'Ultra')});
+test('menu summary only shows real enhancement flags',async()=>{const {h}=fixture();await h.settle();assert.equal(h.summary(),'');await h.key('End');assert.equal(h.summary(),'Ultra');await h.click('fast');assert.equal(h.summary(),'Ultra · Fast');await h.click('reset');assert.equal(h.summary(),'')});
 
 test('Fast remains acknowledged while a reset is in flight',async()=>{
  const {h}=fixture({effort:'high'});await h.click('fast');h.pauseFastWrites();await h.click('reset');
@@ -93,3 +94,5 @@ test('a change through the now-visible native model control clears stale Ultra',
   assert.equal(h.rail()['aria-valuetext'],'Low');
   assert.equal(h.selections.length,1,'native change is not overwritten');
 });
+
+test('a later native selection wins over a queued slider selection',async()=>{const {h,setRunning}=fixture();await h.setPaneOpen(true);setRunning(true);await h.key('End');await h.setPaneOpen(false);h.snapshot.current={...h.snapshot.current,reasoningEffort:'low'};await h.rerender();setRunning(false);await h.tick();assert.equal(h.selections.length,0);assert.equal(h.server.enabled,false);assert.equal(h.rail()['aria-valuetext'],'Low')});

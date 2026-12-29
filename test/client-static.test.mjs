@@ -22,7 +22,7 @@ test('per-stop accent colours: Low green, High blue, Ultra purple, via data-effo
   assert.match(source, /trigger\[data-effort="low"\] .*trigger-effort\{color:#22c55e\}/)
   assert.match(source, /trigger\[data-effort="high"\] .*trigger-effort\{color:#3989e9\}/)
   assert.ok(source.includes("'data-effort': visualEffort || ''"))
-  assert.ok(source.includes('const triggerLabel = currentLabel'), 'trigger label must follow the previewed stop, like the popup')
+  assert.ok(source.includes('bridge.summary.set([armedUltra'), 'native row shows confirmed enhancement only')
 })
 
 test('intermediate native effort levels reach the rail and Max/Ultra stay separate', () => {
@@ -62,9 +62,11 @@ test('fast mode drifts the spark dots on the compositor, high faster than low', 
   assert.ok(/paintDots\(width\)/.test(source), 'the dot sprite must be painted once, not every frame')
 })
 
-test('independent effort control leaves the official model seat and its extensions untouched', () => {
+test('native menu row and pane leave the official model seat and its extensions untouched', () => {
   assert.match(source, /name: 'conversation\.input\.right'/)
-  assert.match(source, /id: 'effort-slider'/)
+  assert.match(source, /name: 'conversation\.input\.model\.options'/)
+  assert.match(source, /name: 'conversation\.input\.model\.pane'/)
+  assert.match(source, /return null;\n    }\n    return \{/)
   assert.doesNotMatch(source, /name: 'conversation\.input\.model'/)
   assert.doesNotMatch(source, /priority: -1/)
 })

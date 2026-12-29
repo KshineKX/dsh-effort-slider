@@ -71,7 +71,7 @@ function loadBundle() {
   return mod
 }
 
-test('client bundle mounts a separate effort control and native Remote', async () => {
+test('client mounts native menu row/pane and a headless session controller', async () => {
   const mod = loadBundle()
   const registrations = []
   const effects = []
@@ -90,7 +90,7 @@ test('client bundle mounts a separate effort control and native Remote', async (
     },
     slots: {
       inject(name, fn) {
-        assert.equal(name, 'conversation.input.right')
+        assert.ok(['conversation.input.right','conversation.input.model.options','conversation.input.model.pane'].includes(name))
         fn()
       },
       register(options, component) {
@@ -100,16 +100,24 @@ test('client bundle mounts a separate effort control and native Remote', async (
     },
   }
   await mod.apply(ctx)
-  assert.equal(registrations.length, 1)
-  assert.equal(registrations[0].options.name, 'conversation.input.right')
-  assert.equal(registrations[0].options.id, 'effort-slider')
-  assert.equal(registrations[0].options.priority, undefined)
-  assert.equal(registrations[0].options.children, undefined)
-  assert.equal(typeof registrations[0].options.inject, 'function')
-  assert.equal(typeof registrations[0].component, 'function')
+  assert.equal(registrations.length, 3)
+  const row=registrations.find(r=>r.options.name==='conversation.input.model.options')
+  const pane=registrations.find(r=>r.options.name==='conversation.input.model.pane')
+  const controller=registrations.find(r=>r.options.name==='conversation.input.right')
+  assert.equal(row.options.id,'effort-slider')
+  assert.equal(pane.options.key,'effort-slider')
+  assert.equal(row.options.inject('session-1').bridge,pane.options.inject('session-1').bridge)
+  assert.equal(row.options.inject('session-1').bridge,controller.options.inject('session-1').bridge)
+  assert.notEqual(row.options.inject('session-1').bridge,row.options.inject('session-2').bridge)
+  assert.equal(controller.options.name, 'conversation.input.right')
+  assert.equal(controller.options.id, 'effort-slider')
+  assert.equal(controller.options.priority, undefined)
+  assert.equal(controller.options.children, undefined)
+  assert.equal(typeof controller.options.inject, 'function')
+  assert.equal(typeof controller.component, 'function')
   assert.ok(effects.length >= 2, 'sessions and locale are bridged through ctx.effect')
 
-  const face = registrations[0].options.inject('session-1')
+  const face = controller.options.inject('session-1')
   assert.equal(face.sessionId, 'session-1')
   assert.equal(face.available, true)
   assert.equal(typeof face.select, 'function')

@@ -16,7 +16,7 @@ export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sou
     useState(initial){const i=cursor++;if(!hooks[i])hooks[i]={kind:'state',value:typeof initial==='function'?initial():initial};return[hooks[i].value,value=>{const next=typeof value==='function'?value(hooks[i].value):value;if(!Object.is(next,hooks[i].value)){hooks[i].value=next;renderNeeded=true}}]},
     useRef(initial){const i=cursor++;if(!hooks[i])hooks[i]={kind:'ref',current:initial};return hooks[i]},
     useEffect(fn,deps){const i=cursor++,old=hooks[i];const changed=!old||!deps||deps.some((d,n)=>!Object.is(d,old.deps?.[n]));if(changed){effects.push(()=>{old?.cleanup?.();const cleanup=fn();hooks[i].cleanup=typeof cleanup==='function'?cleanup:undefined});hooks[i]={kind:'effect',deps}}},
-    useLayoutEffect(){cursor++},
+    useLayoutEffect(fn,deps){React.useEffect(fn,deps)},
     useSyncExternalStore(_subscribe,get){return get()},
   };
   const document={body:{},addEventListener(){},removeEventListener(){}};
@@ -26,14 +26,15 @@ export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sou
   };
   vm.createContext(sandbox);vm.runInContext(fs.readFileSync(sourceFile || new URL('../../client.js',import.meta.url),'utf8'),sandbox,{filename:'client.js'});
   const mod=registered.factory(name=>{if(name==='react')return React;if(name==='react-dom')return{createPortal:node=>node};if(name==='zod')return{z};throw Error('Unexpected dependency '+name)});
-  let Component;
+  let Component, registration;
   const remote={async $mount(){return()=>{}},effortSlider:{async read(id){return{ok:true,value:stateFor(id)}},async write(id,body){requests.push({id,body});if(failWrites)throw Error('fixture write failure');if(pauseFast&&typeof body.fast==='boolean')await new Promise(resolve=>fastWaiters.push(resolve));const value=stateFor(id);if(typeof body.enabled==='boolean'){value.enabled=body.enabled;value.selection=body.enabled?body.selection:null}if(typeof body.fast==='boolean')value.fast=body.fast;servers.set(id,value);return{ok:true,value:{...value}}}}};
-  mod.apply({remote,inject(_names,fn){return fn({remote,effect(fn){return fn()}})},sessions:sessionsApi || {turnOf(){if(probeFails)throw Error('fixture probe unavailable');return busy},subagentAddress(){}},modelDirectories:{directoryFor(){return{store:props.directory,load(){},select:props.select}}},locale:{register(){}},effect(fn){return fn()},slots:{inject(_name,fn){return fn()},register(_options,component){Component=component;return()=>{}}}});
-  function render(){cursor=0;renderNeeded=false;const wrapped=Component(props);tree=wrapped.type(wrapped.props);while(effects.length)effects.shift()();}
+  mod.apply({remote,inject(_names,fn){return fn({remote,effect(fn){return fn()}})},sessions:sessionsApi || {turnOf(){if(probeFails)throw Error('fixture probe unavailable');return busy},subagentAddress(){}},modelDirectories:{directoryFor(){return{store:props.directory,load(){},select:props.select}}},locale:{register(){}},effect(fn){return fn()},slots:{inject(_name,fn){return fn()},register(options,component){if(options.name==='conversation.input.right'){Component=component;registration=options}return()=>{}}}});
+  function render(){cursor=0;renderNeeded=false;const injected=registration.inject(props.sessionId);props.bridge=injected.bridge;const wrapped=Component(props);wrapped.type(wrapped.props);while(effects.length)effects.shift()();tree=props.bridge.view.get();}
   function nodes(node=tree,result=[]){if(node&&typeof node==='object'){result.push(node);for(const child of node.children||[])nodes(child,result)}return result;}
   async function settle(){for(let i=0;i<30;i++){if(renderNeeded)render();await Promise.resolve();await Promise.resolve();await Promise.resolve();}if(renderNeeded)throw Error('Hook scheduler did not settle');}
   return {requests,selections,props,snapshot,get server(){return{...stateFor(props.sessionId)}},get timers(){return timers.size},setBusy(value){busy=value},setFailWrites(value){failWrites=value},setProbeFails(value){probeFails=value},pauseFastWrites(){pauseFast=true},async releaseFastWrite(){const resume=fastWaiters.shift();if(!resume)throw Error('No pending Fast write');resume();await settle()},async rerender(next={}){if(next.sessionId&&next.sessionId!==props.sessionId){for(const hook of hooks)hook?.cleanup?.();hooks=[];}Object.assign(props,next);renderNeeded=true;await settle()},settle,
-    async clickModel(id){await settle();const option=nodes().find(n=>n.type==='button'&&n.props.key===id&&n.props.className==='dsh-codex-reasoning-effort-slider-option');if(!option)throw Error('Missing model '+id);option.props.onClick();await settle()},
+    async setPaneOpen(open){await settle();props.bridge.open.set(open);renderNeeded=true;await settle()},
+    summary(){return props.bridge.summary.get()},
     async click(part){await settle();const button=nodes().find(n=>n.type==='button'&&n.props.className?.split(' ').includes('dsh-codex-reasoning-effort-slider-'+part));if(!button)throw Error('Missing button '+part);button.props.onClick();await settle()},
     async key(key){await settle();const rail=nodes().find(n=>n.props.role==='slider');if(!rail)throw Error('Missing slider');rail.props.onKeyDown({key,preventDefault(){},stopPropagation(){}});await settle()},
     async tick(){for(const fn of [...timers.values()])await fn();await settle()},

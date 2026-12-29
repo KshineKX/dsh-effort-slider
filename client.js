@@ -2,7 +2,6 @@ window.__ModuleLoader__.load({
   id: 'dsh-effort-slider',
   factory(require) {
     const React = require('react');
-    const ReactDOM = require('react-dom');
     const h = React.createElement;
     const { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } = React;
     const NS = 'dsh-codex-reasoning-effort-slider';
@@ -37,13 +36,13 @@ function effortRemoteContribution(z) {
     const writeHostState = (sessionId, patch) => remoteState('write', sessionId, patch);
     const sameRoute = (a,b) => a && b && a.provider === b.provider && a.model === b.model && a.reasoningEffort === b.reasoningEffort;
     const zh = {
-      choose: '选择模型', effort: '思考等级', fast: '快速模式', usage: '优先交付，减少发散', visual: '(注入快速提示词)',
+      slider: '思考滑杆', ultraHelp: 'Ultra = Max + 增强提示词', fastHelp: 'Fast：速度优先提示词', choose: '选择模型', effort: '思考等级', fast: '快速模式', usage: '优先交付，减少发散', visual: '(注入快速提示词)',
       reset: '重置为默认', warning: '更快消耗使用额度', model: '切换模型', back: '返回',
       loading: '正在加载模型', empty: '没有可用模型', unsupported: '此模型未提供思考等级',
       retry: '重试', busy: '正在切换', failed: '切换失败', unavailable: '此会话不能切换模型'
     };
     const en = {
-      choose: 'Select model', effort: 'Reasoning effort', fast: 'Fast mode', usage: 'Shortest path to usable', visual: '(Injects a prompt)',
+      slider: 'Effort slider', ultraHelp: 'Ultra = Max + enhancement prompt', fastHelp: 'Fast: speed-first prompt', choose: 'Select model', effort: 'Reasoning effort', fast: 'Fast mode', usage: 'Shortest path to usable', visual: '(Injects a prompt)',
       reset: 'Reset to default', warning: 'Consumes usage quota faster', model: 'Switch model', back: 'Back',
       loading: 'Loading models', empty: 'No available models', unsupported: 'No reasoning levels for this model',
       retry: 'Retry', busy: 'Switching', failed: 'Selection failed', unavailable: 'Model selection unavailable'
@@ -52,6 +51,13 @@ function effortRemoteContribution(z) {
     const labelOf = (effort, id, fallback) => effort?.name || labels[id] || id || fallback || '';
 
     const styles = `
+      .dsh-codex-reasoning-effort-slider-option-row{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;height:34px;padding:0 8px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:400;text-align:start;cursor:pointer}
+      .dsh-codex-reasoning-effort-slider-option-row:hover,.dsh-codex-reasoning-effort-slider-option-row:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover)}
+      .dsh-codex-reasoning-effort-slider-option-row:disabled{opacity:.5;cursor:default}
+      .dsh-codex-reasoning-effort-slider-option-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .dsh-codex-reasoning-effort-slider-option-state,.dsh-codex-reasoning-effort-slider-option-row svg{flex:none;color:var(--dsw-alias-label-tertiary)}
+      .dsh-codex-reasoning-effort-slider-option-row svg{width:12px;height:12px}
+
       .dsh-codex-reasoning-effort-slider-root{position:relative;display:inline-flex;font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0}
       .dsh-codex-reasoning-effort-slider-root *,.dsh-codex-reasoning-effort-slider-popup *{box-sizing:border-box;corner-shape:round}
       .dsh-codex-reasoning-effort-slider-root button,.dsh-codex-reasoning-effort-slider-popup button{font:inherit;cursor:pointer;border:0}
@@ -142,6 +148,13 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-status{padding:8px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
       .dsh-codex-reasoning-effort-slider-error{position:absolute;top:7px;left:37px;right:37px;display:flex;align-items:center;gap:4px;padding:3px 5px;max-height:48px;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-state-error-primary);border-radius:5px;z-index:5}
       .dsh-codex-reasoning-effort-slider-error-text{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+      .dsh-codex-reasoning-effort-slider-popup.native-pane{position:relative;inset:auto;width:100%;max-width:100%;height:134px;max-height:none;box-shadow:none;backdrop-filter:none;background:transparent;border-radius:0;transform:none;transition:none;z-index:auto}
+      .native-pane .dsh-codex-reasoning-effort-slider-main{bottom:auto;top:0}
+      .native-pane .dsh-codex-reasoning-effort-slider-model-link{cursor:default}
+      .native-pane .dsh-codex-reasoning-effort-slider-explain{position:absolute;bottom:3px;left:6px;right:6px;text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
+      .native-pane .dsh-codex-reasoning-effort-slider-tooltip{bottom:auto;top:calc(100% + 2px)}
+      .native-pane .dsh-codex-reasoning-effort-slider-fast .dsh-codex-reasoning-effort-slider-tooltip{left:0;transform:none}
+      .native-pane .dsh-codex-reasoning-effort-slider-reset .dsh-codex-reasoning-effort-slider-tooltip{right:0}
       .dsh-codex-reasoning-effort-slider-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
       .dsh-codex-reasoning-effort-slider-noeffort{position:absolute;top:65px;left:12px;right:12px;text-align:center;font-size:12px;color:var(--dsw-alias-label-secondary)}
     `;
@@ -158,15 +171,59 @@ function effortRemoteContribution(z) {
       return h('svg', { className: `dsh-codex-reasoning-effort-slider-icon${small ? ' dsh-codex-reasoning-effort-slider-small' : ''}`, viewBox: '0 0 24 24', 'aria-hidden': true },
         h('path', { d: paths[name] || paths.model }));
     }
-    function Selector({ directory, load, select, available, locked: ownerLocked, sessionId, t, useSession }) {
+    const MENU_KEY = 'effort-slider';
+    // Per-session bridges are shared by the controller, native option and pane.
+    // Only a rendered view and non-sensitive status cross the bridge.
+    function channel(initial) {
+      let value = initial;
+      const listeners = new Set();
+      return {
+        get: () => value,
+        subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+        set: next => { if (Object.is(value, next)) return; value = next; for (const listener of listeners) listener(); }
+      };
+    }
+    const bridges = new Map();
+    function bridgeFor(sessionId) {
+      let bridge = bridges.get(sessionId);
+      if (!bridge) {
+        bridge = { open: channel(false), locked: channel(false), view: channel(null), summary: channel(''), available: channel(false) };
+        bridges.set(sessionId, bridge);
+      }
+      return bridge;
+    }
+    function MenuOption({ bridge, locked, openPane, t }) {
+      const summary = useSyncExternalStore(bridge.summary.subscribe, bridge.summary.get);
+      const available = useSyncExternalStore(bridge.available.subscribe, bridge.available.get);
+      if (!available) return null;
+      return h('button', { type: 'button', role: 'menuitem', 'data-model-menu-pane': MENU_KEY,
+        className: 'dsh-codex-reasoning-effort-slider-option-row', disabled: locked,
+        onClick: () => openPane({ key: MENU_KEY, title: t('slider') }) },
+        h('style', null, styles),
+        h('span', {className:'dsh-codex-reasoning-effort-slider-option-title'}, t('slider')),
+        summary ? h('span', {className:'dsh-codex-reasoning-effort-slider-option-state'}, summary) : null,
+        icon('chevron', true));
+    }
+    function MenuPane({ bridge, locked, t }) {
+      const view = useSyncExternalStore(bridge.view.subscribe, bridge.view.get);
+      const container = useRef(null);
+      useLayoutEffect(() => {
+        bridge.open.set(true);
+        container.current?.querySelector('[role=slider]')?.focus({preventScroll:true});
+        return () => { bridge.open.set(false); bridge.locked.set(false); };
+      }, [bridge]);
+      useLayoutEffect(() => { bridge.locked.set(locked === true); }, [bridge, locked]);
+      return h('div', {ref:container}, view || h('div', {role:'status'}, t('loading')));
+    }
+    function Selector({ directory, load, select, available, locked: ownerLocked, sessionId, t, useSession, bridge }) {
       // The right-side slot has no locked owner prop. The session snapshot
       // supplies the removal/error guard; sessionBusy and the host still gate writes.
       const unavailableSession = useSession?.(s => s.removed || s.openState === 'error');
-      const locked = Boolean(ownerLocked || unavailableSession);
+      const paneLocked = useSyncExternalStore(bridge.locked.subscribe, bridge.locked.get);
+      const locked = Boolean(ownerLocked || unavailableSession || paneLocked);
       const state = useSyncExternalStore(fn => directory.subscribe(fn), () => directory.getSnapshot());
-      const [open, setOpen] = useState(false);
-      const [present, setPresent] = useState(false);
-      const [pane, setPane] = useState('effort');
+      const open = useSyncExternalStore(bridge.open.subscribe, bridge.open.get);
+      const present = open, pane = 'effort';
       const [fast, setFast] = useState(false);
       const [preview, setPreview] = useState(null);
       const [hovered, setHovered] = useState(-1);
@@ -177,8 +234,8 @@ function effortRemoteContribution(z) {
       const [busy, setBusy] = useState(false);
       // Ultra 是 UI 合成档：wire 值仍是 max，armed 决定 Host 是否注入预算提示词。
       const [hostState, setHostState] = useState(undefined);
-      const rootRef = useRef(null), popupRef = useRef(null), railRef = useRef(null);
-      const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);
+      const popupRef = useRef(null), railRef = useRef(null);
+      const canvasRef = useRef(null), burstRef = useRef(null), trackRef = useRef(null);
       const previewRef = useRef(null), dragRef = useRef(false), dragPointerRef = useRef(null), mountedRef = useRef(true);
       const busyRef = useRef(false);
       const pendingRef = useRef(null);
@@ -240,14 +297,6 @@ function effortRemoteContribution(z) {
         pendingRef.current = null;
         generation.current += 1;
       }, [sessionId]);
-      useLayoutEffect(() => {
-        if (open) {
-          setPresent(true);
-          return;
-        }
-        const timer = setTimeout(() => setPresent(false), 180);
-        return () => clearTimeout(timer);
-      }, [open]);
       useEffect(() => {
         mountedRef.current = true;
         return () => {
@@ -314,7 +363,7 @@ function effortRemoteContribution(z) {
       function enqueue(job){
         if (!latest.current.available || !sessionId) return;
         const previous=pendingRef.current;
-        const combined={...previous,...job,patch:{...previous?.patch,...job.patch}};
+        const combined={...previous,...job,...(job.selection?{origin:latest.current.nativeSelection}:{}),patch:{...previous?.patch,...job.patch}};
         if(busyRef.current){pendingRef.current=combined;scheduleDeferredCommit();return}
         pendingRef.current=null; stopDeferTimer(); void commit(combined);
       }
@@ -327,6 +376,7 @@ function effortRemoteContribution(z) {
         try {
           if(await sessionBusy()) {queued=true;pendingRef.current={...job,...pendingRef.current,patch:{...job.patch,...pendingRef.current?.patch}};scheduleDeferredCommit();return}
           if(!alive()) return;
+          if(job.selection && job.origin && !sameRoute(job.origin,latest.current.nativeSelection)) {setPreview(null);previewRef.current=null;return}
           if(job.selection && !sameRoute(job.selection,latest.current.nativeSelection)){
             const result=await select(job.selection);
             if(!result?.ok) throw Error(result?.error?.message||t('failed'));
@@ -358,56 +408,8 @@ function effortRemoteContribution(z) {
         showEffort(id);
         enqueue({selection:{...selection,reasoningEffort:wire},patch:{enabled:id===ULTRA}});
       }
-      function close() {
-        discardDrag();
-        setOpen(false);
-        triggerRef.current?.focus({ preventScroll: true });
-      }
-      useLayoutEffect(() => {
-        if (!open) return;
-        let layoutFrame = 0;
-        function outside(event) {
-          if (!rootRef.current?.contains(event.target) && !popupRef.current?.contains(event.target)) close();
-        }
-        function escape(event) {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (latest.current.pane === 'models') setPane('effort');
-          else close();
-        }
-        function align() {
-          const trigger = triggerRef.current?.getBoundingClientRect();
-          const popup = popupRef.current;
-          if (!trigger || !popup) return;
-          const width = Math.min(272, innerWidth - 24);
-          const left = Math.max(12, Math.min((trigger.left + trigger.right - width) / 2, innerWidth - width - 12));
-          // 弹层已 portal 到 body，定位变量必须写在弹层自身（跨树无法从 root 继承）
-          const anchor = popupRef.current ?? rootRef.current;
-          anchor.style.setProperty('--dsh-codex-reasoning-effort-slider-left', `${left}px`);
-          anchor.style.setProperty('--dsh-codex-reasoning-effort-slider-bottom', `${Math.max(12, innerHeight - trigger.top + 8)}px`);
-        }
-        function resized() {
-          cancelAnimationFrame(layoutFrame);
-          const until = performance.now() + 500;
-          function settle() {
-            align();
-            if (performance.now() < until) layoutFrame = requestAnimationFrame(settle);
-          }
-          layoutFrame = requestAnimationFrame(settle);
-        }
-        document.addEventListener('pointerdown', outside);
-        document.addEventListener('keydown', escape, true);
-        window.addEventListener('resize', resized);
-        document.addEventListener('scroll', align, true);
-        align();
-        return () => {
-          document.removeEventListener('pointerdown', outside);
-          document.removeEventListener('keydown', escape, true);
-          window.removeEventListener('resize', resized);
-          document.removeEventListener('scroll', align, true);
-          cancelAnimationFrame(layoutFrame);
-        };
+      useEffect(() => {
+        if (!open) discardDrag();
       }, [open]);
       useEffect(() => {
         if (!present || pane !== 'effort') return;
@@ -547,62 +549,24 @@ function effortRemoteContribution(z) {
         else if (event.key === 'End') next = efforts.length - 1;
         else return;
         event.preventDefault();
+        event.stopPropagation();
         chooseEffort(efforts[Math.max(0, Math.min(efforts.length - 1, next))]?.id);
       }
-      function chooseModel(provider, nextModel) {
-        if (disabled || busyRef.current) return;
-        const same = selection?.provider === provider && selection?.model === nextModel.id;
-        const id = same ? savedEffort : nextModel.reasoning?.defaultEffort;
-        setPane('effort');
-        timersRef.current.forEach(clearTimeout);
-        motion.current.burst = 0;
-        setMessage(false);
-        enqueue({selection:{provider,model:nextModel.id,...(id?{reasoningEffort:id}:{})},patch:{enabled:false}});
-      }
-      function modelKeyDown(event) {
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-        const options = [...popupRef.current.querySelectorAll('.dsh-codex-reasoning-effort-slider-models button:not(:disabled)')];
-        if (!options.length) return;
-        event.preventDefault();
-        const active = options.indexOf(document.activeElement);
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
-          : (active + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-        options[next].focus({ preventScroll: true });
-        options[next].scrollIntoView({ block: 'nearest' });
-      }
-      const classes = `dsh-codex-reasoning-effort-slider-popup${!open ? ' closed' : ''}${ultra ? ' ultra' : ''}${fast ? ' fast-mode' : ''}${message ? ' message' : ''}${running ? ' locked' : ''}`;
+      const classes = `dsh-codex-reasoning-effort-slider-popup native-pane${ultra ? ' ultra' : ''}${fast ? ' fast-mode' : ''}${message ? ' message' : ''}${running ? ' locked' : ''}`;
       const status = error || state.error || '';
       const currentLabel = labelOf(efforts.find(e=>e.id===displayed),displayed,state.retainedEffort);
-      const triggerLabel = currentLabel;
-      const pendingStop = preview !== null && preview !== savedEffort;
-      const modelCount = state.groups.reduce((count, provider) => count + provider.models.length, 0);
-      const menuHeight = 34 + Math.max(1, modelCount) * 30 + (state.groups.length > 1 ? state.groups.length * 22 : 0);
-      const modelsView = h('div', { className: `dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-models${pane !== 'models' ? ' hidden' : ''}`,
-        role: 'menu', 'aria-label': t('model'), inert: pane !== 'models' ? '' : undefined, onKeyDown: modelKeyDown },
-        h('div', { className: 'dsh-codex-reasoning-effort-slider-menu-title' }, t('choose'),
-          h('button', { className: 'dsh-codex-reasoning-effort-slider-menu-back', role: 'menuitem', 'aria-label': t('back'), title: t('back'), onClick: () => setPane('effort') }, icon('back', true))),
-        ...state.groups.map(provider => h('div', { key: provider.id },
-          state.groups.length > 1 ? h('div', { className: 'dsh-codex-reasoning-effort-slider-group' }, provider.name) : null,
-          ...provider.models.map(option => h('button', {
-            key: option.id, className: 'dsh-codex-reasoning-effort-slider-option', role: 'menuitemradio',
-            'aria-checked': selection?.provider === provider.id && selection?.model === option.id,
-            disabled: busy, onClick: () => chooseModel(provider.id, option)
-          }, h('span', { className: 'dsh-codex-reasoning-effort-slider-option-name', title: option.name }, option.name),
-          selection?.provider === provider.id && selection?.model === option.id ? icon('check', true) : null)))),
-        !state.groups.length ? h('div', { className: 'dsh-codex-reasoning-effort-slider-status' }, state.status === 'loading' ? t('loading') : t('empty')) : null);
-      // 弹层必须 portal 到 body：聊天面板带 backdrop-filter 时会给 position:fixed 的后代
-      // 重新创建包含块，弹层会按面板坐标漂移。
-      const popupNode = h('section', { className: classes, ref: popupRef, role: 'dialog', 'data-effort': visualEffort || '', 'aria-label': pane === 'models' ? t('model') : t('effort'),
-        'aria-hidden': !open, inert: !open ? '' : undefined, style: { '--dsh-codex-reasoning-effort-slider-height': `${pane === 'models' ? menuHeight : 104}px` } },
-          modelsView,
-          h('div', { className: `dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-main${pane !== 'effort' ? ' hidden' : ''}`, inert: pane !== 'effort' ? '' : undefined },
+
+
+      const popupNode = h('section', { className: classes, ref: popupRef, 'data-effort': visualEffort || '', 'aria-label': t('slider') },
+          h('style', null, styles),
+          h('div', { className: 'dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-main' },
             h('button',{className:`dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-fast${fast?' active':''}`,'aria-label':t('fast'),'aria-pressed':fast,disabled:busy||!hostState?.pluginEnabled,onClick:()=>enqueue({patch:{fast:!fast}})},
               h('svg', { className: 'dsh-codex-reasoning-effort-slider-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
                 h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' },
                 h('span', null, t('fast')), h('span', null, t('usage')), h('span', null, t('visual')))),
-            h('button', { className: 'dsh-codex-reasoning-effort-slider-model-link', onClick: () => setPane('models'), 'aria-label': t('model'), title: ultra ? modelName + ' · Ultra = max 档 + 提示词' : modelName },
-              h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose'), icon('chevron', true)),
+            h('div', { className: 'dsh-codex-reasoning-effort-slider-model-link', title: ultra ? t('ultraHelp') : modelName },
+              h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose')),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, modelName)),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-warning' }, h('span', null, t('warning'))),
             h('button',{className:'dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-reset',disabled:busy||!selection,'aria-label':t('reset'),onClick:()=>{
@@ -616,7 +580,7 @@ function effortRemoteContribution(z) {
               'aria-label': t('effort'), 'aria-valuemin': 0, 'aria-valuemax': efforts.length - 1,
               'aria-valuenow': index, 'aria-valuetext': currentLabel, 'aria-disabled': busy || disabled,
               onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: finish,
-              onPointerCancel: finish, onLostPointerCapture: finish,
+              onPointerCancel: discardDrag, onLostPointerCapture: discardDrag,
               onPointerLeave: () => setHovered(-1), onKeyDown: keyDown
             }, h('div', { className: 'dsh-codex-reasoning-effort-slider-fill' }),
             ...efforts.map((effort, i) => h('i', { key: effort.id,
@@ -627,25 +591,23 @@ function effortRemoteContribution(z) {
                 h('canvas', { ref: canvasRef, className: 'dsh-codex-reasoning-effort-slider-particles', width: 496, height: 52 }))),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-knob' }), h('canvas', { ref: burstRef, className: 'dsh-codex-reasoning-effort-slider-burst', width: 144, height: 144 }))
               : h('div', { className: 'dsh-codex-reasoning-effort-slider-noeffort' }, t('unsupported'))),
+          h('div', {className:'dsh-codex-reasoning-effort-slider-explain'}, ultra ? t('ultraHelp') : fast ? t('fastHelp') : '\u00a0'),
           busy ? h('div', { className: 'dsh-codex-reasoning-effort-slider-sr', role: 'status' }, t('busy')) : null,
           status ? h('div', { className: 'dsh-codex-reasoning-effort-slider-status dsh-codex-reasoning-effort-slider-error', role: 'alert' },
             h('span', { className: 'dsh-codex-reasoning-effort-slider-error-text', title: status }, status),
             h('button', { className: 'dsh-codex-reasoning-effort-slider-menu-back', 'aria-label': t('retry'), title: t('retry'),
               onClick: () => { setError(''); load(); } }, icon('reset', true))) : null);
-      return h('div', { className: 'dsh-codex-reasoning-effort-slider-root', ref: rootRef, 'data-dsh-codex-reasoning-effort-slider-session': true },
-        h('style', null, styles),
-        h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${ultra ? ' ultra' : ''}`, 'data-effort': visualEffort || '', ref: triggerRef, disabled,
-          'aria-label': `${t('effort')} · ${triggerLabel}${pendingStop ? ' · pending' : ''}`, title: t('effort'), 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy || pendingStop,
-          onClick: () => {
-            if (open) close();
-            else { setPane(model ? 'effort' : 'models'); setOpen(true); load(); }
-          }
-        }, fast ? h('svg', { className: 'dsh-codex-reasoning-effort-slider-trigger-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
-          h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })) : null,
-        h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('effort', true)),
-        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' },
-          h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, triggerLabel || t('effort'))), icon('down', true)),
-        typeof document !== 'undefined' ? ReactDOM.createPortal(popupNode, document.body) : popupNode);
+      // Publishing a tree is separate from mounting it. Rendering inside the
+      // native pane preserves the native menu's focus, Escape and outside-click.
+      useLayoutEffect(() => {
+        bridge.available.set(Boolean(available && model));
+        bridge.summary.set([armedUltra ? 'Ultra' : '', fast ? 'Fast' : ''].filter(Boolean).join(' · '));
+        bridge.view.set(popupNode);
+      });
+      useLayoutEffect(() => () => {
+        bridge.available.set(false); bridge.summary.set(''); bridge.view.set(null);
+      }, [bridge]);
+      return null;
     }
     return {
       inject: ['slots', 'modelDirectories', 'sessions', 'locale', 'remote', 'remote.session'],
@@ -660,6 +622,15 @@ function effortRemoteContribution(z) {
           return async()=>{const dispose=await remoteRef.ready;remoteRef.ready=undefined;if(typeof dispose==='function')await dispose()};
         });
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
+        ctx.effect(() => () => bridges.clear());
+        ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
+          name: 'conversation.input.model.options', id: MENU_KEY, locale: NS,
+          inject: sessionId => ({bridge:bridgeFor(sessionId)})
+        }, MenuOption));
+        ctx.slots.inject('conversation.input.model.pane', () => ctx.slots.register({
+          name: 'conversation.input.model.pane', key: MENU_KEY, locale: NS,
+          inject: sessionId => ({bridge:bridgeFor(sessionId)})
+        }, MenuPane));
         ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
           name: 'conversation.input.right',
           id: 'effort-slider',
@@ -668,7 +639,7 @@ function effortRemoteContribution(z) {
             const directory = ctx.modelDirectories.directoryFor(sessionId);
             const address=ctx.sessions.subagentAddress(sessionId); const available=address===undefined||address.mode==='continuable';
             return {
-              available, directory: directory.store, sessionId,
+              available, directory: directory.store, sessionId, bridge:bridgeFor(sessionId),
               load: () => { if (available) directory.load().catch(() => {}); },
               select: selection => available ? directory.select(selection) : Promise.resolve(undefined)
             };

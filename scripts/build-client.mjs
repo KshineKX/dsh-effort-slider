@@ -7,17 +7,18 @@
  * model pane). Our additions are:
  *   - module id matches this package;
  *   - the far-right stop fills the whole rail (upstream stops half a knob short);
- *   - `/effort-slider/state` sync for two Host flags: effort `max` arms the
+ *   - authenticated native Remote sync for two Host flags: synthetic Ultra arms the
  *     "budget unlimited" injection, the bolt button arms a "fast mode"
  *     instruction, and both are reconciled against the live selection even when
  *     it changes through another entry (the `/model` command popup);
  *   - the Fast toggle is functional (it injects) instead of decorative;
- *   - the registration adds an independent composer right-side control,
- *     preserving the native model menu and its exclusive child slots.
+ *   - native-menu.mjs adds the native model menu option and detail pane;
+ *     the right-side slot only hosts the persistent session controller.
  *
  * Run: node scripts/build-client.mjs
  */
 import fs from 'node:fs'
+import { integrateNativeMenu } from './native-menu.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -1164,5 +1165,6 @@ patch("independent button label", "'aria-label': \x60\x24{modelName} \x24{trigge
 patch("independent chip caption", "h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('model')),\n        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' }, modelName,\n          triggerLabel ? h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, \x60 \x24{triggerLabel}\x60) : null), icon('down', true)),", "h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('effort', true)),\n        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' },\n          h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, triggerLabel || t('effort'))), icon('down', true)),")
 patch("compact glyph always visible", ".dsh-codex-reasoning-effort-slider-compact{display:var(--dsh-composer-model-icon-display,none)}", ".dsh-codex-reasoning-effort-slider-compact{display:inline-flex;align-items:center;flex:none}")
 
+source = integrateNativeMenu(source)
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')
