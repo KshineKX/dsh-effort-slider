@@ -10,7 +10,7 @@
 - 许可：MIT，Copyright (c) 2026 Nachoneko_miao
 - 使用方式：`scripts/build-client.mjs` 从 `vendor/codex-reasoning-effort-slider-client.js`
   读取其单文件 bundle，替换模块 id、补上 Host 原生鉴权 Remote 状态同步（0.2.21 替代旧 HTTP 路由）、
-  原先以 `priority: -1` shadow 原生模型位；0.2.24 改用原生菜单 row/pane 扩展点（右侧插槽仅无 UI 控制器），生成 `client.js`。UI 结构、CSS、粒子/流光动画、
+  原先以 `priority: -1` shadow 原生模型位；0.2.25 恢复这一公开优先级替换，并接入官方团队控件与 Remote，生成 `client.js`。UI 结构、CSS、粒子/流光动画、
   模型切换面板均来自该项目。
 - 有意偏离上游的几处（详见 README「相对上游的改动」）：
   1. 滑轨几何：手柄 26px 与滑轨同高并完全落在轨内；填充填到手柄右缘；填充两端始终 16px 圆角；

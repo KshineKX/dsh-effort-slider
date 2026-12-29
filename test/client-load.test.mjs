@@ -66,17 +66,18 @@ function loadBundle() {
     if (name === 'react') return React
     if (name === 'react-dom') return { createPortal: React.createPortal }
     if (name === 'zod') return {z}
+    if (name === '@deepseek-ai/dsh-client-ui-primitives/client') return {Switch:'native-switch',Modal:'native-modal',Button:'native-button',Toast:'native-toast',IconAgentsOutlineRegular:'team-icon',IconWarningOutlineRegular:'warning-icon'}
     throw new Error('unexpected module ' + name)
   })
   return mod
 }
 
-test('client mounts native menu row/pane and a headless session controller', async () => {
+test('client bundle mounts the model seat and mounts native Remote', async () => {
   const mod = loadBundle()
   const registrations = []
   const effects = []
   const ctx = {
-    remote:{$mount:async()=>()=>{},effortSlider:{}},
+    remote:{$mount:async()=>()=>{},effortSlider:{},agentTeams:{}},
     inject(_names, fn){fn({remote:this.remote,effect(fn){return fn()}})},
     sessions: { subagentAddress() { return undefined; } },
     modelDirectories: { directoryFor() { return {}; } },
@@ -90,7 +91,7 @@ test('client mounts native menu row/pane and a headless session controller', asy
     },
     slots: {
       inject(name, fn) {
-        assert.ok(['conversation.input.right','conversation.input.model.options','conversation.input.model.pane'].includes(name))
+        assert.equal(name, 'conversation.input.model')
         fn()
       },
       register(options, component) {
@@ -100,24 +101,15 @@ test('client mounts native menu row/pane and a headless session controller', asy
     },
   }
   await mod.apply(ctx)
-  assert.equal(registrations.length, 3)
-  const row=registrations.find(r=>r.options.name==='conversation.input.model.options')
-  const pane=registrations.find(r=>r.options.name==='conversation.input.model.pane')
-  const controller=registrations.find(r=>r.options.name==='conversation.input.right')
-  assert.equal(row.options.id,'effort-slider')
-  assert.equal(pane.options.key,'effort-slider')
-  assert.equal(row.options.inject('session-1').bridge,pane.options.inject('session-1').bridge)
-  assert.equal(row.options.inject('session-1').bridge,controller.options.inject('session-1').bridge)
-  assert.notEqual(row.options.inject('session-1').bridge,row.options.inject('session-2').bridge)
-  assert.equal(controller.options.name, 'conversation.input.right')
-  assert.equal(controller.options.id, 'effort-slider')
-  assert.equal(controller.options.priority, undefined)
-  assert.equal(controller.options.children, undefined)
-  assert.equal(typeof controller.options.inject, 'function')
-  assert.equal(typeof controller.component, 'function')
+  assert.equal(registrations.length, 1)
+  assert.equal(registrations[0].options.name, 'conversation.input.model')
+  assert.equal(registrations[0].options.priority, -1)
+  assert.equal(registrations[0].options.children, undefined, 'do not redeclare native child slots')
+  assert.equal(typeof registrations[0].options.inject, 'function')
+  assert.equal(typeof registrations[0].component, 'function')
   assert.ok(effects.length >= 2, 'sessions and locale are bridged through ctx.effect')
 
-  const face = controller.options.inject('session-1')
+  const face = registrations[0].options.inject('session-1')
   assert.equal(face.sessionId, 'session-1')
   assert.equal(face.available, true)
   assert.equal(typeof face.select, 'function')

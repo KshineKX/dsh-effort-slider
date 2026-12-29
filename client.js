@@ -2,11 +2,43 @@ window.__ModuleLoader__.load({
   id: 'dsh-effort-slider',
   factory(require) {
     const React = require('react');
+    const ReactDOM = require('react-dom');
+    const { Switch, Modal, Button, Toast, IconAgentsOutlineRegular, IconWarningOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives/client');
     const h = React.createElement;
     const { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } = React;
     const NS = 'dsh-codex-reasoning-effort-slider';
     // apply(ctx) 的 ctx 不会进入组件作用域，宿主服务通过这个模块级引用桥接。
     const sessionsRef = { current: undefined };
+    const teamRef = { current: undefined };
+// The host owns actual Team mode and its persisted projection. No private
+// settings file edits, no new Host RPC, no optimistic session state.
+async function setOfficialTeamMode(service, configForms, sessionId, enabled) {
+  if (!service) throw new Error('Agent Teams service unavailable')
+  const result = await service.setEnabled(sessionId, enabled)
+  if (!result?.ok) throw new Error(result?.error?.message || 'Agent Teams selection failed')
+
+  // rc.1 exposes defaultEnabled as a live setting and the official toggle
+  // saves it for new Sessions. rc.5 does not expose that field; never mutate
+  // a non-served or non-live field. The current Session is already switched.
+  if (!configForms) return { defaultUnconfirmed: false }
+  try {
+    const mirror = configForms.describe()
+    await mirror.ensure()
+    const snapshot = mirror.getSnapshot()
+    if (!snapshot.view) return { defaultUnconfirmed: true }
+    const entry = snapshot.view.namespaces.find(item => item.ns === 'agent-team')
+    if (entry?.applies !== 'live' || typeof entry.value?.defaultEnabled !== 'boolean') return { defaultUnconfirmed: false }
+    const saved = await configForms.get('agent-team').set('defaultEnabled', enabled)
+    return { defaultUnconfirmed: saved !== true }
+  } catch {
+    return { defaultUnconfirmed: true }
+  }
+}
+
+function teamConfirmationRequired(enabled, selection) {
+  return enabled === false && selection !== undefined && selection.lastUsed !== null
+}
+
 /** Shared wire contract, embedded in the client at build time. No custom HTTP route. */
 function effortRemoteContribution(z) {
   const text = (limit) => z.string().min(1).max(limit)
@@ -36,13 +68,13 @@ function effortRemoteContribution(z) {
     const writeHostState = (sessionId, patch) => remoteState('write', sessionId, patch);
     const sameRoute = (a,b) => a && b && a.provider === b.provider && a.model === b.model && a.reasoningEffort === b.reasoningEffort;
     const zh = {
-      slider: '思考滑杆', ultraHelp: 'Ultra = Max + 增强提示词', fastHelp: 'Fast：速度优先提示词', choose: '选择模型', effort: '思考等级', fast: '快速模式', usage: '优先交付，减少发散', visual: '(注入快速提示词)',
+      team: '智能体团队协作', teamHelp: '通过共享任务板协调多个智能体；可能增加 Token 开销', teamFailed: '团队协作切换失败', teamDefaultFailed: '当前会话已切换，新会话默认值未确认', teamConfirm: '确认关闭智能体团队协作？', teamWarning: '关闭会停止共享任务工具和团队协调指令，可能影响缓存复用、Token 开销及协作效果。', cancel: '取消', confirm: '确认关闭', choose: '选择模型', effort: '思考等级', fast: '快速模式', usage: '优先交付，减少发散', visual: '(注入快速提示词)',
       reset: '重置为默认', warning: '更快消耗使用额度', model: '切换模型', back: '返回',
       loading: '正在加载模型', empty: '没有可用模型', unsupported: '此模型未提供思考等级',
       retry: '重试', busy: '正在切换', failed: '切换失败', unavailable: '此会话不能切换模型'
     };
     const en = {
-      slider: 'Effort slider', ultraHelp: 'Ultra = Max + enhancement prompt', fastHelp: 'Fast: speed-first prompt', choose: 'Select model', effort: 'Reasoning effort', fast: 'Fast mode', usage: 'Shortest path to usable', visual: '(Injects a prompt)',
+      team: 'Agent teamwork', teamHelp: 'Coordinate agents with a shared task board; token usage may increase', teamFailed: 'Team mode change failed', teamDefaultFailed: 'Session updated; new-session default not confirmed', teamConfirm: 'Disable agent teamwork?', teamWarning: 'Disabling stops shared task tools and coordination instructions; cache reuse, token usage and collaboration may be affected.', cancel: 'Cancel', confirm: 'Disable', choose: 'Select model', effort: 'Reasoning effort', fast: 'Fast mode', usage: 'Shortest path to usable', visual: '(Injects a prompt)',
       reset: 'Reset to default', warning: 'Consumes usage quota faster', model: 'Switch model', back: 'Back',
       loading: 'Loading models', empty: 'No available models', unsupported: 'No reasoning levels for this model',
       retry: 'Retry', busy: 'Switching', failed: 'Selection failed', unavailable: 'Model selection unavailable'
@@ -51,13 +83,6 @@ function effortRemoteContribution(z) {
     const labelOf = (effort, id, fallback) => effort?.name || labels[id] || id || fallback || '';
 
     const styles = `
-      .dsh-codex-reasoning-effort-slider-option-row{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;height:34px;padding:0 8px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:400;text-align:start;cursor:pointer}
-      .dsh-codex-reasoning-effort-slider-option-row:hover,.dsh-codex-reasoning-effort-slider-option-row:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover)}
-      .dsh-codex-reasoning-effort-slider-option-row:disabled{opacity:.5;cursor:default}
-      .dsh-codex-reasoning-effort-slider-option-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .dsh-codex-reasoning-effort-slider-option-state,.dsh-codex-reasoning-effort-slider-option-row svg{flex:none;color:var(--dsw-alias-label-tertiary)}
-      .dsh-codex-reasoning-effort-slider-option-row svg{width:12px;height:12px}
-
       .dsh-codex-reasoning-effort-slider-root{position:relative;display:inline-flex;font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0}
       .dsh-codex-reasoning-effort-slider-root *,.dsh-codex-reasoning-effort-slider-popup *{box-sizing:border-box;corner-shape:round}
       .dsh-codex-reasoning-effort-slider-root button,.dsh-codex-reasoning-effort-slider-popup button{font:inherit;cursor:pointer;border:0}
@@ -69,7 +94,7 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-caption{display:var(--dsh-composer-model-text-display,inline);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .dsh-codex-reasoning-effort-slider-trigger.ultra .dsh-codex-reasoning-effort-slider-trigger-effort{color:#9c4ce3}
       .dsh-codex-reasoning-effort-slider-trigger-bolt{width:14px;height:16px;flex:none;fill:currentColor;stroke:currentColor;stroke-width:.7;stroke-linejoin:round;color:var(--dsw-alias-label-primary)}
-      .dsh-codex-reasoning-effort-slider-compact{display:inline-flex;align-items:center;flex:none}
+      .dsh-codex-reasoning-effort-slider-compact{display:var(--dsh-composer-model-icon-display,none)}
       .dsh-codex-reasoning-effort-slider-root button:disabled,.dsh-codex-reasoning-effort-slider-popup button:disabled{cursor:default;opacity:.5}
       .dsh-codex-reasoning-effort-slider-root button:focus-visible,.dsh-codex-reasoning-effort-slider-popup button:focus-visible,.dsh-codex-reasoning-effort-slider-rail:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:2px}
       .dsh-codex-reasoning-effort-slider-popup{font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0;position:fixed;bottom:var(--dsh-codex-reasoning-effort-slider-bottom,40px);left:var(--dsh-codex-reasoning-effort-slider-left,12px);width:272px;max-width:calc(100vw - 24px);height:var(--dsh-codex-reasoning-effort-slider-height,104px);max-height:calc(100vh - var(--dsh-codex-reasoning-effort-slider-bottom,40px) - 12px);padding:0;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));border-radius:14px;box-shadow:var(--dsw-elevation-panel);backdrop-filter:var(--dsw-menu-backdrop-filter);z-index:1100;transform-origin:bottom left;transition:opacity .18s ease,transform .18s ease,height .2s cubic-bezier(.2,.8,.2,1),visibility 0s}
@@ -77,6 +102,12 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-pane{position:absolute;left:0;right:0;bottom:0;opacity:1;transform:translateY(0);transition:opacity .14s ease,transform .2s ease,visibility 0s}
       .dsh-codex-reasoning-effort-slider-pane.hidden{opacity:0;pointer-events:none;visibility:hidden;transform:translateY(5px);transition-delay:0s,0s,.14s}
       .dsh-codex-reasoning-effort-slider-main{height:104px}
+      .dsh-codex-reasoning-effort-slider-main.with-team{height:144px}
+      .dsh-codex-reasoning-effort-slider-team-row{position:absolute;left:12px;right:12px;bottom:4px;height:36px;border-top:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--dsw-alias-label-primary)}
+      .dsh-codex-reasoning-effort-slider-team-label{display:inline-flex;align-items:center;gap:6px;min-width:0}
+      .dsh-codex-reasoning-effort-slider-team-icon{display:inline-flex;flex:none;align-items:center;color:var(--dsw-alias-label-primary);margin-left:5px;vertical-align:middle}
+      .dsh-codex-reasoning-effort-slider-team-warning{font-size:14px;line-height:1.6}
+
       .dsh-codex-reasoning-effort-slider-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
       .dsh-codex-reasoning-effort-slider-small{width:14px;height:14px}
       .dsh-codex-reasoning-effort-slider-tool{position:absolute;top:7px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;padding:0;background:transparent;border-radius:8px;color:var(--dsw-alias-label-caption)}
@@ -148,13 +179,6 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-status{padding:8px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
       .dsh-codex-reasoning-effort-slider-error{position:absolute;top:7px;left:37px;right:37px;display:flex;align-items:center;gap:4px;padding:3px 5px;max-height:48px;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-state-error-primary);border-radius:5px;z-index:5}
       .dsh-codex-reasoning-effort-slider-error-text{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-      .dsh-codex-reasoning-effort-slider-popup.native-pane{position:relative;inset:auto;width:100%;max-width:100%;height:134px;max-height:none;box-shadow:none;backdrop-filter:none;background:transparent;border-radius:0;transform:none;transition:none;z-index:auto}
-      .native-pane .dsh-codex-reasoning-effort-slider-main{bottom:auto;top:0}
-      .native-pane .dsh-codex-reasoning-effort-slider-model-link{cursor:default}
-      .native-pane .dsh-codex-reasoning-effort-slider-explain{position:absolute;bottom:3px;left:6px;right:6px;text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
-      .native-pane .dsh-codex-reasoning-effort-slider-tooltip{bottom:auto;top:calc(100% + 2px)}
-      .native-pane .dsh-codex-reasoning-effort-slider-fast .dsh-codex-reasoning-effort-slider-tooltip{left:0;transform:none}
-      .native-pane .dsh-codex-reasoning-effort-slider-reset .dsh-codex-reasoning-effort-slider-tooltip{right:0}
       .dsh-codex-reasoning-effort-slider-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
       .dsh-codex-reasoning-effort-slider-noeffort{position:absolute;top:65px;left:12px;right:12px;text-align:center;font-size:12px;color:var(--dsw-alias-label-secondary)}
     `;
@@ -166,64 +190,30 @@ function effortRemoteContribution(z) {
         chevron: 'm9 18 6-6-6-6', down: 'm6 9 6 6 6-6',
         reset: 'M3 11a9 9 0 1 1 2.6 7M3 4v7h7',
         check: 'm20 6-11 11-5-5', back: 'm15 18-6-6 6-6',
-        model: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5', effort: 'M4 7h16M4 17h16M9 4v6M15 14v6'
+        model: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5'
       };
       return h('svg', { className: `dsh-codex-reasoning-effort-slider-icon${small ? ' dsh-codex-reasoning-effort-slider-small' : ''}`, viewBox: '0 0 24 24', 'aria-hidden': true },
         h('path', { d: paths[name] || paths.model }));
     }
-    const MENU_KEY = 'effort-slider';
-    // Per-session bridges are shared by the controller, native option and pane.
-    // Only a rendered view and non-sensitive status cross the bridge.
-    function channel(initial) {
-      let value = initial;
-      const listeners = new Set();
-      return {
-        get: () => value,
-        subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
-        set: next => { if (Object.is(value, next)) return; value = next; for (const listener of listeners) listener(); }
-      };
-    }
-    const bridges = new Map();
-    function bridgeFor(sessionId) {
-      let bridge = bridges.get(sessionId);
-      if (!bridge) {
-        bridge = { open: channel(false), locked: channel(false), view: channel(null), summary: channel(''), available: channel(false) };
-        bridges.set(sessionId, bridge);
-      }
-      return bridge;
-    }
-    function MenuOption({ bridge, locked, openPane, t }) {
-      const summary = useSyncExternalStore(bridge.summary.subscribe, bridge.summary.get);
-      const available = useSyncExternalStore(bridge.available.subscribe, bridge.available.get);
-      if (!available) return null;
-      return h('button', { type: 'button', role: 'menuitem', 'data-model-menu-pane': MENU_KEY,
-        className: 'dsh-codex-reasoning-effort-slider-option-row', disabled: locked,
-        onClick: () => openPane({ key: MENU_KEY, title: t('slider') }) },
-        h('style', null, styles),
-        h('span', {className:'dsh-codex-reasoning-effort-slider-option-title'}, t('slider')),
-        summary ? h('span', {className:'dsh-codex-reasoning-effort-slider-option-state'}, summary) : null,
-        icon('chevron', true));
-    }
-    function MenuPane({ bridge, locked, t }) {
-      const view = useSyncExternalStore(bridge.view.subscribe, bridge.view.get);
-      const container = useRef(null);
-      useLayoutEffect(() => {
-        bridge.open.set(true);
-        container.current?.querySelector('[role=slider]')?.focus({preventScroll:true});
-        return () => { bridge.open.set(false); bridge.locked.set(false); };
-      }, [bridge]);
-      useLayoutEffect(() => { bridge.locked.set(locked === true); }, [bridge, locked]);
-      return h('div', {ref:container}, view || h('div', {role:'status'}, t('loading')));
-    }
-    function Selector({ directory, load, select, available, locked: ownerLocked, sessionId, t, useSession, bridge }) {
-      // The right-side slot has no locked owner prop. The session snapshot
-      // supplies the removal/error guard; sessionBusy and the host still gate writes.
-      const unavailableSession = useSession?.(s => s.removed || s.openState === 'error');
-      const paneLocked = useSyncExternalStore(bridge.locked.subscribe, bridge.locked.get);
-      const locked = Boolean(ownerLocked || unavailableSession || paneLocked);
+    function Selector({ directory, load, select, available, locked, sessionId, t, useProjection, useSession, useSessions }) {
+      // Exactly the host's root-session availability and persisted Team projection.
+      const mode = useProjection?.('agentTeam');
+      const modelSelection = useProjection?.('modelSelection');
+      const addressedChild = useSession?.(s=>s.subagent !== null);
+      const listedChild = useSessions?.(s=>s.byId[sessionId]?.origin === 'subagent');
+      const teamAvailable = !addressedChild && !listedChild && mode !== undefined && mode !== null;
+      const teamEnabled = teamAvailable && mode.enabled === true;
+      const [teamBusy, setTeamBusy] = useState(false);
+      const [teamConfirm, setTeamConfirm] = useState(false);
+      const [teamNotice, setTeamNotice] = useState('');
+      const [teamFailure, setTeamFailure] = useState('');
+      const teamPending = useRef(false);
+      const teamGeneration = useRef(0);
+
       const state = useSyncExternalStore(fn => directory.subscribe(fn), () => directory.getSnapshot());
-      const open = useSyncExternalStore(bridge.open.subscribe, bridge.open.get);
-      const present = open, pane = 'effort';
+      const [open, setOpen] = useState(false);
+      const [present, setPresent] = useState(false);
+      const [pane, setPane] = useState('effort');
       const [fast, setFast] = useState(false);
       const [preview, setPreview] = useState(null);
       const [hovered, setHovered] = useState(-1);
@@ -234,8 +224,8 @@ function effortRemoteContribution(z) {
       const [busy, setBusy] = useState(false);
       // Ultra 是 UI 合成档：wire 值仍是 max，armed 决定 Host 是否注入预算提示词。
       const [hostState, setHostState] = useState(undefined);
-      const popupRef = useRef(null), railRef = useRef(null);
-      const canvasRef = useRef(null), burstRef = useRef(null), trackRef = useRef(null);
+      const rootRef = useRef(null), popupRef = useRef(null), railRef = useRef(null);
+      const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);
       const previewRef = useRef(null), dragRef = useRef(false), dragPointerRef = useRef(null), mountedRef = useRef(true);
       const busyRef = useRef(false);
       const pendingRef = useRef(null);
@@ -265,6 +255,30 @@ function effortRemoteContribution(z) {
       // 注意：ModelDirectory 的快照里没有运行状态字段，必须向 sessions 服务实时查询。
       const running = Boolean(locked || state.pending);
       const disabled = Boolean(locked || !available || running);
+      const teamLocked = Boolean(locked || state.pending || !available || modelSelection === undefined || teamBusy || !teamRef.current);
+      useEffect(() => () => { teamGeneration.current++; }, [sessionId]);
+      async function changeTeam(next, confirmed = false) {
+        if (!teamAvailable || teamLocked || teamPending.current || next === teamEnabled) return;
+        if (!confirmed && teamConfirmationRequired(next, modelSelection)) {
+          setTeamFailure(''); close(); setTeamConfirm(true); return;
+        }
+        teamPending.current = true; setTeamBusy(true); setTeamFailure(''); setTeamNotice('');
+        const ticket = ++teamGeneration.current;
+        try {
+          const outcome = await teamRef.current.set(sessionId, next);
+          if (ticket !== teamGeneration.current) return;
+          setTeamConfirm(false);
+          if (outcome.defaultUnconfirmed) setTeamNotice(t('teamDefaultFailed'));
+        } catch (cause) {
+          if (ticket !== teamGeneration.current) return;
+          const message = t('teamFailed') + ': ' + String(cause?.message || cause);
+          if (confirmed) setTeamFailure(message);
+          else setTeamNotice(message);
+        } finally {
+          if (ticket === teamGeneration.current) {teamPending.current = false; setTeamBusy(false);}
+        }
+      }
+
       const motion = useRef({ speed: 0, from: 0, target: 0, changedAt: 0, travel: 0, burst: 0 });
       latest.current = { open: present, fast, ultra, pane, disabled, locked, available, effort: visualEffort, position: fraction, sessionId, savedRoute, nativeSelection:state.current };
 
@@ -297,6 +311,14 @@ function effortRemoteContribution(z) {
         pendingRef.current = null;
         generation.current += 1;
       }, [sessionId]);
+      useLayoutEffect(() => {
+        if (open) {
+          setPresent(true);
+          return;
+        }
+        const timer = setTimeout(() => setPresent(false), 180);
+        return () => clearTimeout(timer);
+      }, [open]);
       useEffect(() => {
         mountedRef.current = true;
         return () => {
@@ -408,8 +430,56 @@ function effortRemoteContribution(z) {
         showEffort(id);
         enqueue({selection:{...selection,reasoningEffort:wire},patch:{enabled:id===ULTRA}});
       }
-      useEffect(() => {
-        if (!open) discardDrag();
+      function close() {
+        discardDrag();
+        setOpen(false);
+        triggerRef.current?.focus({ preventScroll: true });
+      }
+      useLayoutEffect(() => {
+        if (!open) return;
+        let layoutFrame = 0;
+        function outside(event) {
+          if (!rootRef.current?.contains(event.target) && !popupRef.current?.contains(event.target)) close();
+        }
+        function escape(event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (latest.current.pane === 'models') setPane('effort');
+          else close();
+        }
+        function align() {
+          const trigger = triggerRef.current?.getBoundingClientRect();
+          const popup = popupRef.current;
+          if (!trigger || !popup) return;
+          const width = Math.min(272, innerWidth - 24);
+          const left = Math.max(12, Math.min((trigger.left + trigger.right - width) / 2, innerWidth - width - 12));
+          // 弹层已 portal 到 body，定位变量必须写在弹层自身（跨树无法从 root 继承）
+          const anchor = popupRef.current ?? rootRef.current;
+          anchor.style.setProperty('--dsh-codex-reasoning-effort-slider-left', `${left}px`);
+          anchor.style.setProperty('--dsh-codex-reasoning-effort-slider-bottom', `${Math.max(12, innerHeight - trigger.top + 8)}px`);
+        }
+        function resized() {
+          cancelAnimationFrame(layoutFrame);
+          const until = performance.now() + 500;
+          function settle() {
+            align();
+            if (performance.now() < until) layoutFrame = requestAnimationFrame(settle);
+          }
+          layoutFrame = requestAnimationFrame(settle);
+        }
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape, true);
+        window.addEventListener('resize', resized);
+        document.addEventListener('scroll', align, true);
+        align();
+        return () => {
+          document.removeEventListener('pointerdown', outside);
+          document.removeEventListener('keydown', escape, true);
+          window.removeEventListener('resize', resized);
+          document.removeEventListener('scroll', align, true);
+          cancelAnimationFrame(layoutFrame);
+        };
       }, [open]);
       useEffect(() => {
         if (!present || pane !== 'effort') return;
@@ -549,24 +619,62 @@ function effortRemoteContribution(z) {
         else if (event.key === 'End') next = efforts.length - 1;
         else return;
         event.preventDefault();
-        event.stopPropagation();
         chooseEffort(efforts[Math.max(0, Math.min(efforts.length - 1, next))]?.id);
       }
-      const classes = `dsh-codex-reasoning-effort-slider-popup native-pane${ultra ? ' ultra' : ''}${fast ? ' fast-mode' : ''}${message ? ' message' : ''}${running ? ' locked' : ''}`;
+      function chooseModel(provider, nextModel) {
+        if (disabled || busyRef.current) return;
+        const same = selection?.provider === provider && selection?.model === nextModel.id;
+        const id = same ? savedEffort : nextModel.reasoning?.defaultEffort;
+        setPane('effort');
+        timersRef.current.forEach(clearTimeout);
+        motion.current.burst = 0;
+        setMessage(false);
+        enqueue({selection:{provider,model:nextModel.id,...(id?{reasoningEffort:id}:{})},patch:{enabled:false}});
+      }
+      function modelKeyDown(event) {
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        const options = [...popupRef.current.querySelectorAll('.dsh-codex-reasoning-effort-slider-models button:not(:disabled)')];
+        if (!options.length) return;
+        event.preventDefault();
+        const active = options.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+          : (active + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options[next].focus({ preventScroll: true });
+        options[next].scrollIntoView({ block: 'nearest' });
+      }
+      const classes = `dsh-codex-reasoning-effort-slider-popup${!open ? ' closed' : ''}${ultra ? ' ultra' : ''}${fast ? ' fast-mode' : ''}${message ? ' message' : ''}${running ? ' locked' : ''}`;
       const status = error || state.error || '';
       const currentLabel = labelOf(efforts.find(e=>e.id===displayed),displayed,state.retainedEffort);
-
-
-      const popupNode = h('section', { className: classes, ref: popupRef, 'data-effort': visualEffort || '', 'aria-label': t('slider') },
-          h('style', null, styles),
-          h('div', { className: 'dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-main' },
+      const triggerLabel = currentLabel;
+      const pendingStop = preview !== null && preview !== savedEffort;
+      const modelCount = state.groups.reduce((count, provider) => count + provider.models.length, 0);
+      const menuHeight = 34 + Math.max(1, modelCount) * 30 + (state.groups.length > 1 ? state.groups.length * 22 : 0);
+      const modelsView = h('div', { className: `dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-models${pane !== 'models' ? ' hidden' : ''}`,
+        role: 'menu', 'aria-label': t('model'), inert: pane !== 'models' ? '' : undefined, onKeyDown: modelKeyDown },
+        h('div', { className: 'dsh-codex-reasoning-effort-slider-menu-title' }, t('choose'),
+          h('button', { className: 'dsh-codex-reasoning-effort-slider-menu-back', role: 'menuitem', 'aria-label': t('back'), title: t('back'), onClick: () => setPane('effort') }, icon('back', true))),
+        ...state.groups.map(provider => h('div', { key: provider.id },
+          state.groups.length > 1 ? h('div', { className: 'dsh-codex-reasoning-effort-slider-group' }, provider.name) : null,
+          ...provider.models.map(option => h('button', {
+            key: option.id, className: 'dsh-codex-reasoning-effort-slider-option', role: 'menuitemradio',
+            'aria-checked': selection?.provider === provider.id && selection?.model === option.id,
+            disabled: busy, onClick: () => chooseModel(provider.id, option)
+          }, h('span', { className: 'dsh-codex-reasoning-effort-slider-option-name', title: option.name }, option.name),
+          selection?.provider === provider.id && selection?.model === option.id ? icon('check', true) : null)))),
+        !state.groups.length ? h('div', { className: 'dsh-codex-reasoning-effort-slider-status' }, state.status === 'loading' ? t('loading') : t('empty')) : null);
+      // 弹层必须 portal 到 body：聊天面板带 backdrop-filter 时会给 position:fixed 的后代
+      // 重新创建包含块，弹层会按面板坐标漂移。
+      const popupNode = h('section', { className: classes, ref: popupRef, role: 'dialog', 'data-effort': visualEffort || '', 'aria-label': pane === 'models' ? t('model') : t('effort'),
+        'aria-hidden': !open, inert: !open ? '' : undefined, style: { '--dsh-codex-reasoning-effort-slider-height': `${pane === 'models' ? menuHeight : teamAvailable ? 144 : 104}px` } },
+          modelsView,
+          h('div', { className: `dsh-codex-reasoning-effort-slider-pane dsh-codex-reasoning-effort-slider-main${teamAvailable ? ' with-team' : ''}${pane !== 'effort' ? ' hidden' : ''}`, inert: pane !== 'effort' ? '' : undefined },
             h('button',{className:`dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-fast${fast?' active':''}`,'aria-label':t('fast'),'aria-pressed':fast,disabled:busy||!hostState?.pluginEnabled,onClick:()=>enqueue({patch:{fast:!fast}})},
               h('svg', { className: 'dsh-codex-reasoning-effort-slider-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
                 h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-tooltip', role: 'tooltip' },
                 h('span', null, t('fast')), h('span', null, t('usage')), h('span', null, t('visual')))),
-            h('div', { className: 'dsh-codex-reasoning-effort-slider-model-link', title: ultra ? t('ultraHelp') : modelName },
-              h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose')),
+            h('button', { className: 'dsh-codex-reasoning-effort-slider-model-link', onClick: () => setPane('models'), 'aria-label': t('model'), title: ultra ? modelName + ' · Ultra = max 档 + 提示词' : modelName },
+              h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose'), icon('chevron', true)),
               h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, modelName)),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-warning' }, h('span', null, t('warning'))),
             h('button',{className:'dsh-codex-reasoning-effort-slider-tool dsh-codex-reasoning-effort-slider-reset',disabled:busy||!selection,'aria-label':t('reset'),onClick:()=>{
@@ -590,24 +698,39 @@ function effortRemoteContribution(z) {
               h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks-track', ref: trackRef },
                 h('canvas', { ref: canvasRef, className: 'dsh-codex-reasoning-effort-slider-particles', width: 496, height: 52 }))),
             h('div', { className: 'dsh-codex-reasoning-effort-slider-knob' }), h('canvas', { ref: burstRef, className: 'dsh-codex-reasoning-effort-slider-burst', width: 144, height: 144 }))
-              : h('div', { className: 'dsh-codex-reasoning-effort-slider-noeffort' }, t('unsupported'))),
-          h('div', {className:'dsh-codex-reasoning-effort-slider-explain'}, ultra ? t('ultraHelp') : fast ? t('fastHelp') : '\u00a0'),
+              : h('div', { className: 'dsh-codex-reasoning-effort-slider-noeffort' }, t('unsupported')),
+            teamAvailable ? h('div', {className:'dsh-codex-reasoning-effort-slider-team-row',title:t('teamHelp')},
+              h('span',{className:'dsh-codex-reasoning-effort-slider-team-label'},h(IconAgentsOutlineRegular,{size:14}), t('team')),
+              h(Switch,{label:t('team'),checked:teamEnabled,disabled:teamLocked || busy,onChange:next=>changeTeam(next)})) : null),
+
           busy ? h('div', { className: 'dsh-codex-reasoning-effort-slider-sr', role: 'status' }, t('busy')) : null,
           status ? h('div', { className: 'dsh-codex-reasoning-effort-slider-status dsh-codex-reasoning-effort-slider-error', role: 'alert' },
             h('span', { className: 'dsh-codex-reasoning-effort-slider-error-text', title: status }, status),
             h('button', { className: 'dsh-codex-reasoning-effort-slider-menu-back', 'aria-label': t('retry'), title: t('retry'),
               onClick: () => { setError(''); load(); } }, icon('reset', true))) : null);
-      // Publishing a tree is separate from mounting it. Rendering inside the
-      // native pane preserves the native menu's focus, Escape and outside-click.
-      useLayoutEffect(() => {
-        bridge.available.set(Boolean(available && model));
-        bridge.summary.set([armedUltra ? 'Ultra' : '', fast ? 'Fast' : ''].filter(Boolean).join(' · '));
-        bridge.view.set(popupNode);
-      });
-      useLayoutEffect(() => () => {
-        bridge.available.set(false); bridge.summary.set(''); bridge.view.set(null);
-      }, [bridge]);
-      return null;
+      return h('div', { className: 'dsh-codex-reasoning-effort-slider-root', ref: rootRef, 'data-dsh-codex-reasoning-effort-slider-session': true },
+        h('style', null, styles),
+        h('button', { className: `dsh-codex-reasoning-effort-slider-trigger${ultra ? ' ultra' : ''}`, 'data-effort': visualEffort || '', ref: triggerRef, disabled,
+          'aria-label': `${modelName} ${triggerLabel}${teamEnabled ? ' · ' + t('team') : ''}${pendingStop ? ' · pending' : ''}`, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-busy': busy || pendingStop,
+          onClick: () => {
+            if (open) close();
+            else { setPane(model ? 'effort' : 'models'); setOpen(true); load(); }
+          }
+        }, fast ? h('svg', { className: 'dsh-codex-reasoning-effort-slider-trigger-bolt', viewBox: '0 0 24 24', 'aria-hidden': true },
+          h('path', { d: 'M14.4 2Q16 .2 15.8 2.5L15.1 8.5H20.5Q22 8.5 21 9.8L10.7 21.7Q9 23.4 9.2 21.2L10 14.2H4.2Q2.6 14.2 3.6 12.9L14.4 2Z' })) : null,
+        h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('model')),
+        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' }, modelName,
+          teamEnabled ? h('span',{className:'dsh-codex-reasoning-effort-slider-team-icon','aria-hidden':true},h(IconAgentsOutlineRegular,{size:14})) : null,
+          triggerLabel ? h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, ` ${triggerLabel}`) : null), icon('down', true)),
+        typeof document !== 'undefined' ? ReactDOM.createPortal(popupNode, document.body) : popupNode,
+        teamConfirm ? h(Modal,{open:true,tone:'warning',title:t('teamConfirm'),closeLabel:t('cancel'),
+          onClose:()=>{if(!teamBusy){setTeamConfirm(false);setTeamFailure('')}},
+          footer:h(React.Fragment,null,
+            h(Button,{variant:'outline',disabled:teamBusy,'data-modal-autofocus':true,onClick:()=>{setTeamConfirm(false);setTeamFailure('')}},t('cancel')),
+            h(Button,{variant:'primary',disabled:teamBusy||teamLocked,onClick:()=>changeTeam(false,true)},t('confirm')))},
+          h('p',{className:'dsh-codex-reasoning-effort-slider-team-warning'},t('teamWarning')),
+          teamFailure ? h('p',{role:'alert'},teamFailure) : null) : null,
+        teamNotice ? h(Toast,{text:teamNotice,icon:h(IconWarningOutlineRegular),onDone:()=>setTeamNotice('')}) : null);
     }
     return {
       inject: ['slots', 'modelDirectories', 'sessions', 'locale', 'remote', 'remote.session'],
@@ -622,24 +745,22 @@ function effortRemoteContribution(z) {
           return async()=>{const dispose=await remoteRef.ready;remoteRef.ready=undefined;if(typeof dispose==='function')await dispose()};
         });
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
-        ctx.effect(() => () => bridges.clear());
-        ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
-          name: 'conversation.input.model.options', id: MENU_KEY, locale: NS,
-          inject: sessionId => ({bridge:bridgeFor(sessionId)})
-        }, MenuOption));
-        ctx.slots.inject('conversation.input.model.pane', () => ctx.slots.register({
-          name: 'conversation.input.model.pane', key: MENU_KEY, locale: NS,
-          inject: sessionId => ({bridge:bridgeFor(sessionId)})
-        }, MenuPane));
-        ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-          name: 'conversation.input.right',
-          id: 'effort-slider',
+        ctx.inject(['remote.agentTeams'], scope => {
+          const service = scope.remote.agentTeams;
+          const controller = {set:(sessionId,enabled)=>setOfficialTeamMode(service,scope.get?.('configForms'),sessionId,enabled)};
+          teamRef.current = controller;
+          scope.effect(()=>()=>{if(teamRef.current===controller)teamRef.current=undefined});
+        });
+        ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
+          name: 'conversation.input.model',
+          // single slot 的官方替换方式：不同 priority 可共存，最低的渲染。
+          priority: -1,
           locale: NS,
           inject(sessionId) {
             const directory = ctx.modelDirectories.directoryFor(sessionId);
             const address=ctx.sessions.subagentAddress(sessionId); const available=address===undefined||address.mode==='continuable';
             return {
-              available, directory: directory.store, sessionId, bridge:bridgeFor(sessionId),
+              available, directory: directory.store, sessionId,
               load: () => { if (available) directory.load().catch(() => {}); },
               select: selection => available ? directory.select(selection) : Promise.resolve(undefined)
             };

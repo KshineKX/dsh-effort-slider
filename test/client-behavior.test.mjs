@@ -14,8 +14,7 @@ test('running turn defers a stop and submits it after completion',async()=>{cons
 test('queued preview matches the requested stop before the turn ends',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('Home');assert.equal(h.rail()['aria-valuetext'],'Off')});
 test('the newest queued stop wins',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('ArrowLeft');await h.key('ArrowLeft');setRunning(false);await h.tick();assert.equal(h.selections.length,1);assert.equal(h.selections[0].reasoningEffort,'low')});
 test('unmount clears the deferral timer',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('Home');assert.ok(h.timers>0);h.unmount();assert.equal(h.timers,0)});
-test('closing the native pane retains a queued effort change',async()=>{const {h,setRunning}=fixture();await h.setPaneOpen(true);setRunning(true);await h.key('End');assert.equal(h.server.enabled,false);await h.setPaneOpen(false);setRunning(false);await h.tick();assert.equal(h.server.enabled,true);await h.setPaneOpen(true);assert.equal(h.rail()['aria-valuetext'],'Ultra');assert.equal(h.summary(),'Ultra')});
-test('menu summary only shows real enhancement flags',async()=>{const {h}=fixture();await h.settle();assert.equal(h.summary(),'');await h.key('End');assert.equal(h.summary(),'Ultra');await h.click('fast');assert.equal(h.summary(),'Ultra · Fast');await h.click('reset');assert.equal(h.summary(),'')});
+test('a mid-turn model switch must retain the target model when queued',async()=>{const {h,setRunning}=fixture();h.snapshot.groups[0].models.push({id:'model-b',name:'Other',reasoning:{defaultEffort:'low',efforts:['off','low','high','max'].map(id=>({id}))}});await h.settle();setRunning(true);await h.click('model-link');await h.clickModel('model-b');assert.equal(h.selections.length,0);setRunning(false);await h.tick();assert.equal(h.selections.length,1);assert.equal(h.selections[0].model,'model-b');assert.equal(h.selections[0].provider,'provider-a');assert.equal(h.selections[0].reasoningEffort,'low')});
 
 test('Fast remains acknowledged while a reset is in flight',async()=>{
  const {h}=fixture({effort:'high'});await h.click('fast');h.pauseFastWrites();await h.click('reset');
@@ -84,15 +83,16 @@ test('failed Ultra write never claims active and shows failure',async()=>{
 
 test('explicit max native selection when only adapter default is max',async()=>{const {h}=fixture({defaultEffort:'max'});delete h.snapshot.current.reasoningEffort;await h.settle();await h.key('End');assert.equal(h.selections.at(-1).reasoningEffort,'max');assert.equal(h.server.enabled,true)});
 
-test('a change through the now-visible native model control clears stale Ultra',async()=>{
-  const {h}=fixture({provider:'deepseek-official',effort:'high'});
-  await h.key('End');
-  assert.equal(h.server.enabled,true);
-  h.snapshot.current={...h.snapshot.current,reasoningEffort:'low'};
-  await h.rerender();
-  assert.equal(h.server.enabled,false);
-  assert.equal(h.rail()['aria-valuetext'],'Low');
-  assert.equal(h.selections.length,1,'native change is not overwritten');
+test('team toggle uses host session projection and native default field when live',async()=>{
+ const {h}=fixture();await h.settle();assert.equal(h.teamSwitch().checked,false);
+ await h.toggleTeam(true);assert.equal(h.teamSwitch().checked,true);assert.deepEqual(h.teamRequests,[{id:'session-a',enabled:true}]);assert.deepEqual(h.defaultWrites,[{field:'defaultEnabled',value:true}]);
+ await h.toggleTeam(false);assert.equal(h.teamSwitch().checked,false);assert.equal(h.teamRequests.length,2);
 });
+test('team toggle does not write defaults not exposed by rc.5',async()=>{const {h}=fixture({defaultLive:false});await h.toggleTeam(true);assert.equal(h.teamSwitch().checked,true);assert.equal(h.defaultWrites.length,0)});
+test('team switch is absent in a subagent session',async()=>{const {h}=fixture({subagent:true});await h.settle();assert.equal(h.teamSwitch(),undefined)});
+test('team disable in used session needs confirmation; cancel leaves it enabled',async()=>{const {h}=fixture({team:true,lastUsed:{model:'model-a'}});await h.toggleTeam(false);assert.equal(h.teamRequests.length,0);assert.ok(h.teamModal());await h.cancelTeam();assert.equal(h.teamSwitch().checked,true);assert.equal(h.teamRequests.length,0);await h.toggleTeam(false);await h.confirmTeam();assert.equal(h.teamSwitch().checked,false);assert.equal(h.teamRequests.length,1)});
+test('team rejection is shown without pretending the switch is enabled',async()=>{const {h}=fixture();h.setTeamFails(true);await h.toggleTeam(true);assert.equal(h.teamSwitch().checked,false);assert.match(h.teamNotice(),/team write failed/);assert.equal(h.defaultWrites.length,0)});
+test('native selection made after queued slider operation still wins',async()=>{const {h,setRunning}=fixture();setRunning(true);await h.key('End');h.snapshot.current={...h.snapshot.current,reasoningEffort:'low'};await h.rerender();setRunning(false);await h.tick();assert.equal(h.selections.length,0);assert.equal(h.server.enabled,false);assert.equal(h.rail()['aria-valuetext'],'Low')});
 
-test('a later native selection wins over a queued slider selection',async()=>{const {h,setRunning}=fixture();await h.setPaneOpen(true);setRunning(true);await h.key('End');await h.setPaneOpen(false);h.snapshot.current={...h.snapshot.current,reasoningEffort:'low'};await h.rerender();setRunning(false);await h.tick();assert.equal(h.selections.length,0);assert.equal(h.server.enabled,false);assert.equal(h.rail()['aria-valuetext'],'Low')});
+test('default-save failure keeps confirmed session switch and shows notice',async()=>{const {h}=fixture({defaultSave:false});await h.toggleTeam(true);assert.equal(h.teamSwitch().checked,true);assert.equal(h.teamNotice(),'teamDefaultFailed')});
+test('failed disable confirmation leaves mode enabled and dialog open',async()=>{const {h}=fixture({team:true,lastUsed:{model:'model-a'}});await h.toggleTeam(false);h.setTeamFails(true);await h.confirmTeam();assert.equal(h.teamSwitch().checked,true);assert.ok(h.teamModal());assert.equal(h.alerts().length,1);assert.equal(h.defaultWrites.length,0)});

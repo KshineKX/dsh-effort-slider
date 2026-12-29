@@ -1,6 +1,6 @@
 {
   "name": "dsh-effort-slider",
-  "version": "0.2.24",
+  "version": "0.2.25",
   "private": true,
   "description": "DSH 推理强度滑杆：模型原生档位、Max/Ultra 分档、按provider注入行为提示词及Fast开关；不增加额度或模型真实能力。",
   "type": "module",
@@ -50,7 +50,8 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-model-selection",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives"
       ]
     }
   },

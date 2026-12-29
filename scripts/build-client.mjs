@@ -7,18 +7,18 @@
  * model pane). Our additions are:
  *   - module id matches this package;
  *   - the far-right stop fills the whole rail (upstream stops half a knob short);
- *   - authenticated native Remote sync for two Host flags: synthetic Ultra arms the
+ *   - `/effort-slider/state` sync for two Host flags: effort `max` arms the
  *     "budget unlimited" injection, the bolt button arms a "fast mode"
  *     instruction, and both are reconciled against the live selection even when
  *     it changes through another entry (the `/model` command popup);
  *   - the Fast toggle is functional (it injects) instead of decorative;
- *   - native-menu.mjs adds the native model menu option and detail pane;
- *     the right-side slot only hosts the persistent session controller.
+ *   - the registration explicitly shadows the native composer model seat with
+ *     priority -1 (the Host's documented way to replace a single slot).
  *
  * Run: node scripts/build-client.mjs
  */
 import fs from 'node:fs'
-import { integrateNativeMenu } from './native-menu.mjs'
+import { integrateTeam } from './team-menu.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -1155,16 +1155,7 @@ patch("explicit native max even when default is max", "position: fraction, sessi
 patch("compare confirmed native selection", "sameRoute(job.selection,latest.current.savedRoute)", "sameRoute(job.selection,latest.current.nativeSelection)")
 patch("read latest state on popup reopen", "      }, [sessionId, available]);", "      }, [sessionId, available, open]);")
 patch("discard stale hydration", "        let alive = true;\n        readHostState(sessionId).then(payload => {if(alive) acceptState(payload)}).catch(() => {if(alive) setError(t('failed'))});", "        let alive = true; const ticket=generation.current;\n        readHostState(sessionId).then(payload => {if(alive && ticket===generation.current && !busyRef.current) acceptState(payload)}).catch(() => {if(alive && ticket===generation.current && !busyRef.current) setError(t('failed'))});")
-
-// Keep the native model seat (and its unique child-slot declarations) untouched.
-// DSH's public right-side list slot can coexist with all native model extensions.
-patch("separate effort control slot", "ctx.slots.inject('conversation.input.model', () => ctx.slots.register({\n          name: 'conversation.input.model',\n          // single slot 的官方替换方式：不同 priority 可共存，最低的渲染。\n          priority: -1,", "ctx.slots.inject('conversation.input.right', () => ctx.slots.register({\n          name: 'conversation.input.right',\n          id: 'effort-slider',")
-patch("session availability", "function Selector({ directory, load, select, available, locked, sessionId, t }) {", "function Selector({ directory, load, select, available, locked: ownerLocked, sessionId, t, useSession }) {\n      // The right-side slot has no locked owner prop. The session snapshot\n      // supplies the removal/error guard; sessionBusy and the host still gate writes.\n      const unavailableSession = useSession?.(s => s.removed || s.openState === 'error');\n      const locked = Boolean(ownerLocked || unavailableSession);")
-patch("distinct effort glyph", "model: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5'", "model: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5', effort: 'M4 7h16M4 17h16M9 4v6M15 14v6'")
-patch("independent button label", "'aria-label': \x60\x24{modelName} \x24{triggerLabel}\x24{pendingStop ? ' · pending' : ''}\x60, 'aria-expanded': open", "'aria-label': \x60\x24{t('effort')} · \x24{triggerLabel}\x24{pendingStop ? ' · pending' : ''}\x60, title: t('effort'), 'aria-expanded': open")
-patch("independent chip caption", "h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('model')),\n        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' }, modelName,\n          triggerLabel ? h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, \x60 \x24{triggerLabel}\x60) : null), icon('down', true)),", "h('span', { className: 'dsh-codex-reasoning-effort-slider-compact' }, icon('effort', true)),\n        h('span', { className: 'dsh-codex-reasoning-effort-slider-caption' },\n          h('span', { className: 'dsh-codex-reasoning-effort-slider-trigger-effort' }, triggerLabel || t('effort'))), icon('down', true)),")
-patch("compact glyph always visible", ".dsh-codex-reasoning-effort-slider-compact{display:var(--dsh-composer-model-icon-display,none)}", ".dsh-codex-reasoning-effort-slider-compact{display:inline-flex;align-items:center;flex:none}")
-
-source = integrateNativeMenu(source)
+const teamCode = fs.readFileSync(path.join(root,'lib','client-team.js'),'utf8').replace(/\r\n/g,'\n').replace(/^export /gm,'')
+source = integrateTeam(source,teamCode)
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')
