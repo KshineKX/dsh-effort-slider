@@ -1,8 +1,8 @@
-# HANDOFF · dsh-effort-slider 0.2.28
+# HANDOFF · dsh-effort-slider 0.2.29
 
 ## 适配范围
 
-本版扩展兼容范围至 DSH 0.4.0-rc.1；保留现有滑杆、共享模型目录、动画、Max 和合成 Ultra、Fast。不是更高的模型档位或加速 API，不提升额度。真实 Windows Desktop 验收和付费推理性能测试不在本地测试证明范围内。
+本版扩展兼容范围至 DSH 0.4.0-rc.2；保留现有滑杆、共享模型目录、动画、Max 和合成 Ultra、Fast。不是更高的模型档位或加速 API，不提升额度。Windows Desktop 0.4.0-rc.2 已实机验证安装、入口替换与弹层渲染（见 `docs/ACCEPTANCE-0.2.29.md`）；付费推理性能测试不在本地测试证明范围内。
 
 ## 实现与风险边界
 
@@ -20,7 +20,7 @@ npm run build
 npm run check
 ```
 
-`client.js` 双次构建应可逐字节重复。组件模拟不替代真实宿主；真实 rc.5/rc.1 Web Host 使用独立 DSH_HOME、测试凭据，不发送模型推理请求。确认未登录的 Remote 返回 401、不存在会话失败、原生 max 选择和合成档联动、Fast 与 reset；Windows 桌面端仍待验证。
+`client.js` 双次构建应可逐字节重复。组件模拟不替代真实宿主；真实 rc.5/rc.1 Web Host 使用独立 DSH_HOME、测试凭据，不发送模型推理请求。确认未登录的 Remote 返回 401、不存在会话失败、原生 max 选择和合成档联动、Fast 与 reset；Windows Desktop 0.4.0-rc.2 已实机验收安装、入口替换与弹层渲染，拖动改档与付费推理仍待按需验证。
 
 ## 来源
 

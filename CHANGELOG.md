@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.2.29（候选）
+
+- 适配 DSH 0.4.0-rc.2：同步 `engines.dsh`、Typert peer 与插件清单版本，兼容范围扩展至 0.4.0-rc.2；运行时实现、UI、档位、鉴权和状态格式不变。
+- 对比 rc.1 与 rc.2 的宿主及客户端包确认滑杆注入点（`conversation.input.model` 插槽、模型目录、Team Remote、systemPrompt）未变化。
+
 ## 0.2.28（候选）
 
 - 按用户要求去掉固定白点，保留渐变、动态粒子、原有吸附。
