@@ -97,7 +97,7 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-compact{display:var(--dsh-composer-model-icon-display,none)}
       .dsh-codex-reasoning-effort-slider-root button:disabled,.dsh-codex-reasoning-effort-slider-popup button:disabled{cursor:default;opacity:.5}
       .dsh-codex-reasoning-effort-slider-root button:focus-visible,.dsh-codex-reasoning-effort-slider-popup button:focus-visible,.dsh-codex-reasoning-effort-slider-rail:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:2px}
-      .dsh-codex-reasoning-effort-slider-popup{font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0;position:fixed;bottom:var(--dsh-codex-reasoning-effort-slider-bottom,40px);left:var(--dsh-codex-reasoning-effort-slider-left,12px);width:272px;max-width:calc(100vw - 24px);height:var(--dsh-codex-reasoning-effort-slider-height,104px);max-height:calc(100vh - var(--dsh-codex-reasoning-effort-slider-bottom,40px) - 12px);padding:0;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));border-radius:14px;box-shadow:var(--dsw-elevation-panel);backdrop-filter:var(--dsw-menu-backdrop-filter);z-index:1100;transform-origin:bottom left;transition:opacity .18s ease,transform .18s ease,height .2s cubic-bezier(.2,.8,.2,1),visibility 0s}
+      .dsh-codex-reasoning-effort-slider-popup{-webkit-app-region:no-drag;font-family:var(--dsw-font-family);font-size:14px;letter-spacing:0;position:fixed;bottom:var(--dsh-codex-reasoning-effort-slider-bottom,40px);left:var(--dsh-codex-reasoning-effort-slider-left,12px);width:272px;max-width:calc(100vw - 24px);height:var(--dsh-codex-reasoning-effort-slider-height,104px);max-height:calc(100vh - var(--dsh-codex-reasoning-effort-slider-bottom,40px) - 12px);padding:0;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));border-radius:14px;box-shadow:var(--dsw-elevation-panel);backdrop-filter:var(--dsw-menu-backdrop-filter);z-index:1100;transform-origin:bottom left;transition:opacity .18s ease,transform .18s ease,height .2s cubic-bezier(.2,.8,.2,1),visibility 0s}
       .dsh-codex-reasoning-effort-slider-popup.closed{opacity:0;pointer-events:none;visibility:hidden;transform:translateY(5px) scale(.98);transition-delay:0s,0s,0s,.18s}
       .dsh-codex-reasoning-effort-slider-pane{position:absolute;left:0;right:0;bottom:0;opacity:1;transform:translateY(0);transition:opacity .14s ease,transform .2s ease,visibility 0s}
       .dsh-codex-reasoning-effort-slider-pane.hidden{opacity:0;pointer-events:none;visibility:hidden;transform:translateY(5px);transition-delay:0s,0s,.14s}
@@ -130,7 +130,7 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-popup.message .dsh-codex-reasoning-effort-slider-warning{opacity:1}
       .dsh-codex-reasoning-effort-slider-popup.message .dsh-codex-reasoning-effort-slider-warning span{animation:dsh-codex-reasoning-effort-slider-sweep 1.1s linear .2s 1 both}
       @keyframes dsh-codex-reasoning-effort-slider-sweep{from{background-position:100% 0}to{background-position:0% 0}}
-      .dsh-codex-reasoning-effort-slider-rail{position:absolute;left:12px;right:12px;top:65px;height:26px;border-radius:16px;background:var(--dsw-alias-border-l2);touch-action:none;cursor:grab}
+      .dsh-codex-reasoning-effort-slider-rail{position:absolute;left:12px;right:12px;top:65px;height:26px;border-radius:16px;background:var(--dsw-alias-border-l2);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-app-region:no-drag;cursor:grab}
       .dsh-codex-reasoning-effort-slider-rail.dragging{cursor:grabbing}.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-fill,.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-knob,.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-dot{transition:none}
       /* 填充色块只保留左端圆角，右端直角：一直伸到手柄正下方，不与手柄拼出两个圆角接缝 */
       .dsh-codex-reasoning-effort-slider-fill,.dsh-codex-reasoning-effort-slider-sparks{position:absolute;inset:0 auto 0 0;width:calc((100% - 26px)*var(--dsh-codex-reasoning-effort-slider-pos,0) + 26px);border-radius:16px;overflow:hidden;pointer-events:none;transition:width .18s cubic-bezier(.2,.8,.2,1)}
@@ -158,8 +158,8 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-sparks-track{position:absolute;inset:0;display:flex;width:200%;height:26px;will-change:transform;animation:dsh-codex-reasoning-effort-slider-sparkdrift var(--dsh-codex-reasoning-effort-slider-spark-duration,2.75s) linear infinite}
       .dsh-codex-reasoning-effort-slider-particles{display:block;flex:0 0 50%;width:50%;height:26px}
       @keyframes dsh-codex-reasoning-effort-slider-sparkdrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
-      .dsh-codex-reasoning-effort-slider-knob{position:absolute;z-index:2;left:calc((100% - 26px)*var(--dsh-codex-reasoning-effort-slider-pos,0));top:0;width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#ffffff 0%,#eef0f3 100%);box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.22);pointer-events:auto;cursor:grab;transform:scale(1);transition:left .18s cubic-bezier(.2,.8,.2,1),transform .14s ease}
-      .dsh-codex-reasoning-effort-slider-knob:hover,.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-knob{transform:none;box-shadow:0 1px 3px rgba(0,0,0,.35),0 0 0 3px rgba(255,255,255,.22)}
+      .dsh-codex-reasoning-effort-slider-knob{position:absolute;z-index:2;left:calc((100% - 26px)*var(--dsh-codex-reasoning-effort-slider-pos,0));top:0;width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#ffffff 0%,#eef0f3 100%);box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.22);pointer-events:none;cursor:grab;transform:scale(1);transition:left .18s cubic-bezier(.2,.8,.2,1),transform .14s ease}
+      .dsh-codex-reasoning-effort-slider-rail:hover .dsh-codex-reasoning-effort-slider-knob,.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-knob{transform:none;box-shadow:0 1px 3px rgba(0,0,0,.35),0 0 0 3px rgba(255,255,255,.22)}
       .dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-knob{cursor:grabbing}
       .dsh-codex-reasoning-effort-slider-burst{position:absolute;left:calc(100% - 39px);top:-13px;width:52px;height:52px;pointer-events:none;z-index:4}
       .dsh-codex-reasoning-effort-slider-tooltip{position:absolute;bottom:calc(100% + 4px);padding:6px 9px;white-space:nowrap;background:var(--dsw-specific-menu,#24262d);box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.14));border-radius:8px;font-size:12px;line-height:18px;text-align:center;color:var(--dsw-alias-label-primary);opacity:0;pointer-events:none;transition:opacity .12s;z-index:130}
@@ -227,6 +227,7 @@ function effortRemoteContribution(z) {
       const rootRef = useRef(null), popupRef = useRef(null), railRef = useRef(null);
       const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);
       const previewRef = useRef(null), dragRef = useRef(false), dragPointerRef = useRef(null), mountedRef = useRef(true);
+      const dragCleanupRef = useRef(null), dragHandlersRef = useRef(null);
       const busyRef = useRef(false);
       const pendingRef = useRef(null);
       const deferTimerRef = useRef(null);
@@ -323,6 +324,7 @@ function effortRemoteContribution(z) {
         mountedRef.current = true;
         return () => {
           mountedRef.current = false;
+          dragCleanupRef.current?.();
           timersRef.current.forEach(clearTimeout);
           stopDeferTimer();
           pendingRef.current = null;
@@ -571,11 +573,29 @@ function effortRemoteContribution(z) {
       }
       function pointerDown(event) {
         // 运行中仍允许拖动预览，但松手时 chooseEffort 只排队，不写配置（避免 thinking 历史错配）
-        if (busyRef.current || (disabled && !running) || efforts.length < 2) return;
+        if (busyRef.current || dragRef.current || event.isPrimary === false || event.button !== 0 || (disabled && !running) || efforts.length < 2) return;
+        event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
-        event.currentTarget.setPointerCapture(event.pointerId);
         dragRef.current = true;
         dragPointerRef.current = event.pointerId;
+        // Pointer capture is an optimization, not a prerequisite: a lost
+        // capture is not the same as cancellation of the physical gesture.
+        const active = e => dragRef.current && e.pointerId === dragPointerRef.current;
+        const move = e => {
+          if (!active(e)) return;
+          if (e.pointerType === 'mouse' && e.buttons === 0) { dragHandlersRef.current.discard(); return; }
+          dragHandlersRef.current.move(e);
+        };
+        const up = e => { if (active(e)) dragHandlersRef.current.finish(e); };
+        const cancel = e => { if (active(e)) dragHandlersRef.current.discard(e); };
+        const blur = () => dragHandlersRef.current.discard();
+        const events = [['pointermove',move],['pointerup',up],['pointercancel',cancel],['blur',blur]];
+        for (const [name,handler] of events) window.addEventListener(name,handler,true);
+        dragCleanupRef.current = () => {
+          for (const [name,handler] of events) window.removeEventListener(name,handler,true);
+          dragCleanupRef.current = null;
+        };
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
         setDragging(true); setHovered(-1);
         setDragPos(ratioAt(event));
         showEffort(efforts[nearest(event)].id);
@@ -593,14 +613,16 @@ function effortRemoteContribution(z) {
       function finish(event) {
         if (!dragRef.current || event.pointerId !== dragPointerRef.current) return;
         const next = efforts[nearest(event)]?.id;
+        dragCleanupRef.current?.();
         dragRef.current = false;
         dragPointerRef.current = null;
         setDragging(false);
         setDragPos(null);
         chooseEffort(next);
       }
-      function discardDrag() {
-        if (!dragRef.current) return;
+      function discardDrag(event) {
+        if (!dragRef.current || (event?.pointerId !== undefined && event.pointerId !== dragPointerRef.current)) return;
+        dragCleanupRef.current?.();
         dragRef.current = false;
         dragPointerRef.current = null;
         setDragging(false);
@@ -611,6 +633,7 @@ function effortRemoteContribution(z) {
         motion.current.burst = 0;
         setMessage(false);
       }
+      dragHandlersRef.current = {move:pointerMove,finish,discard:discardDrag};
       function keyDown(event) {
         let next = index;
         if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next++;
@@ -688,7 +711,7 @@ function effortRemoteContribution(z) {
               'aria-label': t('effort'), 'aria-valuemin': 0, 'aria-valuemax': efforts.length - 1,
               'aria-valuenow': index, 'aria-valuetext': currentLabel, 'aria-disabled': busy || disabled,
               onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: finish,
-              onPointerCancel: discardDrag, onLostPointerCapture: discardDrag,
+              onPointerCancel: discardDrag,
               onPointerLeave: () => setHovered(-1), onKeyDown: keyDown
             }, h('div', { className: 'dsh-codex-reasoning-effort-slider-fill' }),
             ...efforts.map((effort, i) => h('i', { key: effort.id,

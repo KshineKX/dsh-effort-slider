@@ -144,3 +144,11 @@ test('Ultra and Fast preserve the real stop markers above the animated track',()
   assert.match(source,/slider-dot\.covered\{opacity:1;transition-delay:0s\}/)
   assert.match(source,/const next = efforts\[nearest\(event\)\]\?\.id;/)
 })
+
+test('thumb is decorative and pointer capture loss does not discard the gesture',()=>{
+  assert.match(source,/slider-knob\{[^}]*pointer-events:none/)
+  assert.match(source,/slider-rail\{[^}]*user-select:none[^}]*-webkit-app-region:no-drag/)
+  assert.doesNotMatch(source,/onLostPointerCapture: discardDrag/)
+  assert.match(source,/window\.addEventListener\(name,handler,true\)/)
+  assert.match(source,/window\.removeEventListener\(name,handler,true\)/)
+})

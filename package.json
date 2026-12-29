@@ -1,6 +1,6 @@
 {
   "name": "dsh-effort-slider",
-  "version": "0.2.26",
+  "version": "0.2.27",
   "private": true,
   "description": "DSH 推理强度滑杆：模型原生档位、Max/Ultra 分档、按provider注入行为提示词及Fast开关；不增加额度或模型真实能力。",
   "type": "module",

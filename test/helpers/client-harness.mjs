@@ -20,7 +20,13 @@ export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sou
     useSyncExternalStore(_subscribe,get){return get()},
   };
   const document={body:{},addEventListener(){},removeEventListener(){}};
-  const sandbox={window:{__ModuleLoader__:{load(mod){registered=mod}}},document,navigator:{language:'en'},console,Node:class{},performance,
+  const windowEvents=new Map();
+  const emit=(type,event)=>{for(const fn of [...(windowEvents.get(type)||[])])fn(event)};
+  const window={__ModuleLoader__:{load(mod){registered=mod}},
+    addEventListener(type,fn){if(!windowEvents.has(type))windowEvents.set(type,new Set());windowEvents.get(type).add(fn)},
+    removeEventListener(type,fn){windowEvents.get(type)?.delete(fn)}
+  };
+  const sandbox={window,document,navigator:{language:'en'},console,Node:class{},performance,
     setInterval(fn){const id=nextTimer++;timers.set(id,fn);return id},clearInterval(id){timers.delete(id)},setTimeout(){return nextTimer++},clearTimeout(){},requestAnimationFrame(){return 0},cancelAnimationFrame(){},ResizeObserver:class{observe(){}disconnect(){}},
 
   };
@@ -35,15 +41,20 @@ export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sou
   return {requests,selections,props,snapshot,teamRequests,defaultWrites,setTeamFails(value){teamFails=value},teamSwitch(){return nodes().find(n=>n.type==='native-switch')?.props},teamModal(){return nodes().find(n=>n.type==='native-modal')?.props},teamNotice(){return nodes().find(n=>n.type==='native-toast')?.props.text},async toggleTeam(next){await settle();const sw=nodes().find(n=>n.type==='native-switch');if(!sw)throw Error('team switch missing');sw.props.onChange(next);await settle()},async confirmTeam(){await settle();const button=nodes().find(n=>n.type==='native-button'&&n.children.includes('confirm'));if(!button)throw Error('confirm missing');button.props.onClick();await settle()},async cancelTeam(){await settle();const button=nodes().find(n=>n.type==='native-button'&&n.children.includes('cancel'));if(!button)throw Error('cancel missing');button.props.onClick();await settle()},get server(){return{...stateFor(props.sessionId)}},get timers(){return timers.size},setBusy(value){busy=value},setFailWrites(value){failWrites=value},setProbeFails(value){probeFails=value},pauseFastWrites(){pauseFast=true},async releaseFastWrite(){const resume=fastWaiters.shift();if(!resume)throw Error('No pending Fast write');resume();await settle()},async rerender(next={}){if(next.sessionId&&next.sessionId!==props.sessionId){for(const hook of hooks)hook?.cleanup?.();hooks=[];}Object.assign(props,next);renderNeeded=true;await settle()},settle,
     async clickModel(id){await settle();const option=nodes().find(n=>n.type==='button'&&n.props.key===id&&n.props.className==='dsh-codex-reasoning-effort-slider-option');if(!option)throw Error('Missing model '+id);option.props.onClick();await settle()},
     async click(part){await settle();const button=nodes().find(n=>n.type==='button'&&n.props.className?.split(' ').includes('dsh-codex-reasoning-effort-slider-'+part));if(!button)throw Error('Missing button '+part);button.props.onClick();await settle()},
-    async pointerDrag(from,to,{move=true}={}) {
+    async pointerDrag(from,to,{move=true,lost=false,captureFails=false,windowOnly=false,cancel=false,blur=false}={}) {
       await settle();
       const getRail=()=>nodes().find(n=>n.props.role==='slider').props;
-      const target={getBoundingClientRect:()=>({left:0,width:246}),focus(){},setPointerCapture(){}};
-      const event=clientX=>({clientX,pointerId:1,currentTarget:target});
+      const target={getBoundingClientRect:()=>({left:0,width:246}),focus(){},setPointerCapture(){if(captureFails)throw Error('capture unavailable')}};
+      const event=clientX=>({clientX,pointerId:1,pointerType:'mouse',button:0,buttons:1,isPrimary:true,currentTarget:target,preventDefault(){}});
       getRail().ref.current=target;
       getRail().onPointerDown(event(from));await settle();
-      if(move){getRail().onPointerMove(event(to));await settle()}
-      getRail().onPointerUp(event(to));await settle();
+      if(lost){getRail().onLostPointerCapture?.(event(from));await settle()}
+      if(move){if(windowOnly)emit('pointermove',event(to));else getRail().onPointerMove(event(to));await settle()}
+      if(blur)emit('blur',{});else if(cancel){if(windowOnly)emit('pointercancel',event(to));else getRail().onPointerCancel(event(to))}
+      else if(windowOnly)emit('pointerup',{...event(to),buttons:0});else getRail().onPointerUp({...event(to),buttons:0});
+      await settle();
+    },
+    get dragListeners(){return [...windowEvents.values()].reduce((n,set)=>n+set.size,0);
     },
     async key(key){await settle();const rail=nodes().find(n=>n.props.role==='slider');if(!rail)throw Error('Missing slider');rail.props.onKeyDown({key,preventDefault(){},stopPropagation(){}});await settle()},
     async tick(){for(const fn of [...timers.values()])await fn();await settle()},

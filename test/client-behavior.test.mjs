@@ -119,3 +119,25 @@ test('Ultra to Max by dragging and clicking preserves independent Fast state',as
  assert.equal(h.server.enabled,false);
  assert.equal(h.server.fast,true);
 });
+
+test('Ultra drag survives loss of capture and continues on the window',async()=>{
+ const {h}=fixture({provider:'deepseek-official'});
+ await h.key('End'); await h.click('fast');
+ await h.pointerDrag(233,178,{lost:true,windowOnly:true});
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ assert.equal(h.server.enabled,false);assert.equal(h.server.fast,true);
+ assert.equal(h.dragListeners,0);
+});
+test('Ultra drag works when setPointerCapture is unavailable',async()=>{
+ const {h}=fixture();await h.key('End');
+ await h.pointerDrag(233,178,{captureFails:true,windowOnly:true});
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ assert.equal(h.server.enabled,false);assert.equal(h.dragListeners,0);
+});
+test('pointer cancellation or window blur aborts preview without changing Host flags',async()=>{
+ const {h}=fixture();await h.key('End');const writes=h.requests.length;
+ await h.pointerDrag(233,178,{windowOnly:true,cancel:true});
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');assert.equal(h.requests.length,writes);assert.equal(h.dragListeners,0);
+ await h.pointerDrag(233,178,{windowOnly:true,blur:true});
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');assert.equal(h.requests.length,writes);assert.equal(h.dragListeners,0);
+});

@@ -1163,5 +1163,44 @@ patch("do not replay Ultra burst on grabbing active stop", "const before = previ
 // Persistent stop markers stay above animated particles and below the thumb.
 patch("keep stops above particle decorations", "dot{position:absolute;top:10.5px;", "dot{position:absolute;z-index:1;top:10.5px;")
 patch("visible stops in Ultra and Fast", ".dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-dot,.dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-dot.covered{opacity:0;transition-delay:0s}", ".dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-dot,.dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-dot.covered{opacity:1;transition-delay:0s}")
+// 0.2.27: make the track the only pointer target and keep the gesture alive
+// even when the native webview loses pointer capture.
+patch("desktop no window drag", "popup{font-family:var(--dsw-font-family);", "popup{-webkit-app-region:no-drag;font-family:var(--dsw-font-family);")
+patch("track suppress native selection and drag", "background:var(--dsw-alias-border-l2);touch-action:none;cursor:grab", "background:var(--dsw-alias-border-l2);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-app-region:no-drag;cursor:grab")
+patch("thumb is a decorative target", "pointer-events:auto;cursor:grab;transform:scale(1)", "pointer-events:none;cursor:grab;transform:scale(1)")
+patch("thumb hover follows track", ".dsh-codex-reasoning-effort-slider-knob:hover,", ".dsh-codex-reasoning-effort-slider-rail:hover .dsh-codex-reasoning-effort-slider-knob,")
+patch("active gesture refs", "      const busyRef = useRef(false);", "      const dragCleanupRef = useRef(null), dragHandlersRef = useRef(null);\n      const busyRef = useRef(false);")
+patch("cleanup on component removal", "          mountedRef.current = false;\n          timersRef", "          mountedRef.current = false;\n          dragCleanupRef.current?.();\n          timersRef")
+patch("mouse capture resilience", `        if (busyRef.current || (disabled && !running) || efforts.length < 2) return;
+        event.currentTarget.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture(event.pointerId);
+        dragRef.current = true;
+        dragPointerRef.current = event.pointerId;`, `        if (busyRef.current || dragRef.current || event.isPrimary === false || event.button !== 0 || (disabled && !running) || efforts.length < 2) return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        dragRef.current = true;
+        dragPointerRef.current = event.pointerId;
+        // Pointer capture is an optimization, not a prerequisite: a lost
+        // capture is not the same as cancellation of the physical gesture.
+        const active = e => dragRef.current && e.pointerId === dragPointerRef.current;
+        const move = e => {
+          if (!active(e)) return;
+          if (e.pointerType === 'mouse' && e.buttons === 0) { dragHandlersRef.current.discard(); return; }
+          dragHandlersRef.current.move(e);
+        };
+        const up = e => { if (active(e)) dragHandlersRef.current.finish(e); };
+        const cancel = e => { if (active(e)) dragHandlersRef.current.discard(e); };
+        const blur = () => dragHandlersRef.current.discard();
+        const events = [['pointermove',move],['pointerup',up],['pointercancel',cancel],['blur',blur]];
+        for (const [name,handler] of events) window.addEventListener(name,handler,true);
+        dragCleanupRef.current = () => {
+          for (const [name,handler] of events) window.removeEventListener(name,handler,true);
+          dragCleanupRef.current = null;
+        };
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}`)
+patch("gesture cleanup on release", "        const next = efforts[nearest(event)]?.id;\n        dragRef.current = false;", "        const next = efforts[nearest(event)]?.id;\n        dragCleanupRef.current?.();\n        dragRef.current = false;")
+patch("cancel only matching active gesture", "      function discardDrag() {\n        if (!dragRef.current) return;\n        dragRef.current = false;", "      function discardDrag(event) {\n        if (!dragRef.current || (event?.pointerId !== undefined && event.pointerId !== dragPointerRef.current)) return;\n        dragCleanupRef.current?.();\n        dragRef.current = false;")
+patch("always current handlers for window listeners", "      function keyDown(event) {", "      dragHandlersRef.current = {move:pointerMove,finish,discard:discardDrag};\n      function keyDown(event) {")
+patch("lost capture must not cancel physical drag", "onPointerCancel: discardDrag, onLostPointerCapture: discardDrag,", "onPointerCancel: discardDrag,")
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')
