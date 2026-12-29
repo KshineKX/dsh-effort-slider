@@ -1157,5 +1157,11 @@ patch("read latest state on popup reopen", "      }, [sessionId, available]);", 
 patch("discard stale hydration", "        let alive = true;\n        readHostState(sessionId).then(payload => {if(alive) acceptState(payload)}).catch(() => {if(alive) setError(t('failed'))});", "        let alive = true; const ticket=generation.current;\n        readHostState(sessionId).then(payload => {if(alive && ticket===generation.current && !busyRef.current) acceptState(payload)}).catch(() => {if(alive && ticket===generation.current && !busyRef.current) setError(t('failed'))});")
 const teamCode = fs.readFileSync(path.join(root,'lib','client-team.js'),'utf8').replace(/\r\n/g,'\n').replace(/^export /gm,'')
 source = integrateTeam(source,teamCode)
+// 0.2.26: Commit the pointerup coordinates, not a cached pointermove preview.
+patch("commit actual release stop", "        const next = previewRef.current;\n        dragRef.current = false;", "        const next = efforts[nearest(event)]?.id;\n        dragRef.current = false;")
+patch("do not replay Ultra burst on grabbing active stop", "const before = previewRef.current || savedEffort;", "const before = previewRef.current || (armedUltra ? ULTRA : savedEffort);")
+// Persistent stop markers stay above animated particles and below the thumb.
+patch("keep stops above particle decorations", "dot{position:absolute;top:10.5px;", "dot{position:absolute;z-index:1;top:10.5px;")
+patch("visible stops in Ultra and Fast", ".dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-dot,.dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-dot.covered{opacity:0;transition-delay:0s}", ".dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-dot,.dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-dot.covered{opacity:1;transition-delay:0s}")
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')

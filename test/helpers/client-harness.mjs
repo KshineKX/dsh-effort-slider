@@ -35,6 +35,16 @@ export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sou
   return {requests,selections,props,snapshot,teamRequests,defaultWrites,setTeamFails(value){teamFails=value},teamSwitch(){return nodes().find(n=>n.type==='native-switch')?.props},teamModal(){return nodes().find(n=>n.type==='native-modal')?.props},teamNotice(){return nodes().find(n=>n.type==='native-toast')?.props.text},async toggleTeam(next){await settle();const sw=nodes().find(n=>n.type==='native-switch');if(!sw)throw Error('team switch missing');sw.props.onChange(next);await settle()},async confirmTeam(){await settle();const button=nodes().find(n=>n.type==='native-button'&&n.children.includes('confirm'));if(!button)throw Error('confirm missing');button.props.onClick();await settle()},async cancelTeam(){await settle();const button=nodes().find(n=>n.type==='native-button'&&n.children.includes('cancel'));if(!button)throw Error('cancel missing');button.props.onClick();await settle()},get server(){return{...stateFor(props.sessionId)}},get timers(){return timers.size},setBusy(value){busy=value},setFailWrites(value){failWrites=value},setProbeFails(value){probeFails=value},pauseFastWrites(){pauseFast=true},async releaseFastWrite(){const resume=fastWaiters.shift();if(!resume)throw Error('No pending Fast write');resume();await settle()},async rerender(next={}){if(next.sessionId&&next.sessionId!==props.sessionId){for(const hook of hooks)hook?.cleanup?.();hooks=[];}Object.assign(props,next);renderNeeded=true;await settle()},settle,
     async clickModel(id){await settle();const option=nodes().find(n=>n.type==='button'&&n.props.key===id&&n.props.className==='dsh-codex-reasoning-effort-slider-option');if(!option)throw Error('Missing model '+id);option.props.onClick();await settle()},
     async click(part){await settle();const button=nodes().find(n=>n.type==='button'&&n.props.className?.split(' ').includes('dsh-codex-reasoning-effort-slider-'+part));if(!button)throw Error('Missing button '+part);button.props.onClick();await settle()},
+    async pointerDrag(from,to,{move=true}={}) {
+      await settle();
+      const getRail=()=>nodes().find(n=>n.props.role==='slider').props;
+      const target={getBoundingClientRect:()=>({left:0,width:246}),focus(){},setPointerCapture(){}};
+      const event=clientX=>({clientX,pointerId:1,currentTarget:target});
+      getRail().ref.current=target;
+      getRail().onPointerDown(event(from));await settle();
+      if(move){getRail().onPointerMove(event(to));await settle()}
+      getRail().onPointerUp(event(to));await settle();
+    },
     async key(key){await settle();const rail=nodes().find(n=>n.props.role==='slider');if(!rail)throw Error('Missing slider');rail.props.onKeyDown({key,preventDefault(){},stopPropagation(){}});await settle()},
     async tick(){for(const fn of [...timers.values()])await fn();await settle()},
     fastPressed(){return nodes().find(n=>n.type==='button'&&n.props.className?.split(' ').includes('dsh-codex-reasoning-effort-slider-fast'))?.props['aria-pressed']},

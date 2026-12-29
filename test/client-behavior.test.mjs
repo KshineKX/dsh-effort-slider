@@ -96,3 +96,26 @@ test('native selection made after queued slider operation still wins',async()=>{
 
 test('default-save failure keeps confirmed session switch and shows notice',async()=>{const {h}=fixture({defaultSave:false});await h.toggleTeam(true);assert.equal(h.teamSwitch().checked,true);assert.equal(h.teamNotice(),'teamDefaultFailed')});
 test('failed disable confirmation leaves mode enabled and dialog open',async()=>{const {h}=fixture({team:true,lastUsed:{model:'model-a'}});await h.toggleTeam(false);h.setTeamFails(true);await h.confirmTeam();assert.equal(h.teamSwitch().checked,true);assert.ok(h.teamModal());assert.equal(h.alerts().length,1);assert.equal(h.defaultWrites.length,0)});
+
+test('Ultra to Max uses the actual pointer release even if the final move is missing',async()=>{
+ const {h}=fixture({provider:'deepseek-official'});
+ await h.key('End'); await h.click('fast');
+ assert.equal(h.rail()['aria-valuetext'],'Ultra');
+ // Rail 246px, thumb 26px; max is stop 3 of 4 intervals.
+ await h.pointerDrag(233,178,{move:false});
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ assert.equal(h.server.enabled,false);
+ assert.equal(h.server.fast,true);
+ assert.equal(h.selections.length,0);
+});
+test('Ultra to Max by dragging and clicking preserves independent Fast state',async()=>{
+ const {h}=fixture({provider:'deepseek-official'});
+ await h.key('End'); await h.click('fast');
+ await h.pointerDrag(233,178);
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ assert.equal(h.server.enabled,false);
+ await h.key('End'); await h.pointerDrag(178,178);
+ assert.equal(h.rail()['aria-valuetext'],'Max');
+ assert.equal(h.server.enabled,false);
+ assert.equal(h.server.fast,true);
+});

@@ -1,4 +1,4 @@
-# HANDOFF · dsh-effort-slider 0.2.25
+# HANDOFF · dsh-effort-slider 0.2.26
 
 ## 适配范围
 

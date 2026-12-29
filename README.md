@@ -13,7 +13,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 ![历史滑杆动画预览](docs/preview.png)
 
-当前候选版本：0.2.25。兼容范围为 DSH 0.3.0-rc.5 至 0.4.0-rc.1；Windows Desktop 仍需实机验收。截图来自早期版本，动画保留。
+当前候选版本：0.2.26。兼容范围为 DSH 0.3.0-rc.5 至 0.4.0-rc.1；Windows Desktop 仍需实机验收。截图来自早期版本，动画保留。
 
 [本仓库](https://github.com/code-new-bie/dsh-effort-slider)；测试请使用明确的候选提交，正式发布后再更新主分支安装源。
 

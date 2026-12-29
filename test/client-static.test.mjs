@@ -138,3 +138,9 @@ test('client only uses authenticated native Remote and no fetch route',()=>{
   assert.doesNotMatch(source,/fetch\(|\/effort-slider\/state/)
   assert.match(source,/ctx\.remote\.\$mount/)
 })
+
+test('Ultra and Fast preserve the real stop markers above the animated track',()=>{
+  assert.match(source,/slider-dot\{position:absolute;z-index:1;/)
+  assert.match(source,/slider-dot\.covered\{opacity:1;transition-delay:0s\}/)
+  assert.match(source,/const next = efforts\[nearest\(event\)\]\?\.id;/)
+})

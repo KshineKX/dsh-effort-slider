@@ -145,9 +145,9 @@ function effortRemoteContribution(z) {
       .dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-fill:before{content:"";position:absolute;inset:-10px -40px;background:linear-gradient(100deg,transparent 18%,#ffffff08 35%,#ffffff30 48%,#ffffff06 66%,transparent 84%);animation:dsh-codex-reasoning-effort-slider-shimmer 4.5s ease-in-out infinite alternate;z-index:1}
       @keyframes dsh-codex-reasoning-effort-slider-colorflow{from{background-position:0 0}to{background-position:100% 0}}
       @keyframes dsh-codex-reasoning-effort-slider-shimmer{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
-      .dsh-codex-reasoning-effort-slider-dot{position:absolute;top:10.5px;left:calc((100% - 26px)*var(--dsh-codex-reasoning-effort-slider-tick) + 13px);width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#f5f6f8;box-shadow:0 0 0 1px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.22);pointer-events:none;transition:opacity .18s ease .22s,transform .14s ease}
+      .dsh-codex-reasoning-effort-slider-dot{position:absolute;z-index:1;top:10.5px;left:calc((100% - 26px)*var(--dsh-codex-reasoning-effort-slider-tick) + 13px);width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#f5f6f8;box-shadow:0 0 0 1px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.22);pointer-events:none;transition:opacity .18s ease .22s,transform .14s ease}
       .dsh-codex-reasoning-effort-slider-dot.passed{background:#ffffff;opacity:.98}.dsh-codex-reasoning-effort-slider-dot.hovered{transform:scale(1.75)}
-      .dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-dot,.dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-dot.covered{opacity:0;transition-delay:0s}
+      .dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-dot,.dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-dot.covered{opacity:1;transition-delay:0s}
       .dsh-codex-reasoning-effort-slider-sparks{opacity:0;transition:width .18s cubic-bezier(.2,.8,.2,1),opacity .25s ease}
       .dsh-codex-reasoning-effort-slider-popup.fast-mode .dsh-codex-reasoning-effort-slider-sparks{opacity:1;transition-delay:0s,.18s}
       .dsh-codex-reasoning-effort-slider-popup.ultra .dsh-codex-reasoning-effort-slider-sparks{opacity:1}
@@ -337,7 +337,7 @@ function effortRemoteContribution(z) {
         ];
       }
       function showEffort(id) {
-        const before = previewRef.current || savedEffort;
+        const before = previewRef.current || (armedUltra ? ULTRA : savedEffort);
         previewRef.current = id;
         setPreview(id);
         if (id === ULTRA && before !== ULTRA) enterUltra();
@@ -592,7 +592,7 @@ function effortRemoteContribution(z) {
       }
       function finish(event) {
         if (!dragRef.current || event.pointerId !== dragPointerRef.current) return;
-        const next = previewRef.current;
+        const next = efforts[nearest(event)]?.id;
         dragRef.current = false;
         dragPointerRef.current = null;
         setDragging(false);
