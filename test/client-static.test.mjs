@@ -98,16 +98,15 @@ test('the knob is an opaque white puck and the fill is rounded at every stop', (
   assert.ok(!source.includes('border-radius:16px 0 0 16px'), 'fill must not keep a square right edge')
 })
 
-test('tooltips use an opaque menu surface instead of a possibly transparent token', () => {
+test('tooltips use native theme fill over an opaque base', () => {
   const tooltipRule = /\.dsh-codex-reasoning-effort-slider-tooltip\{[^}]*\}/.exec(source)
   assert.ok(tooltipRule, 'tooltip rule must exist')
-  assert.ok(tooltipRule[0].includes('background:var(--dsw-specific-menu,#24262d)'), 'tooltip needs an opaque background')
-  assert.ok(!tooltipRule[0].includes('var(--dsw-alias-bg-layer-2)'), 'tooltip must not use a possibly transparent token')
+  assert.ok(tooltipRule[0].includes('linear-gradient(var(--dsw-specific-menu,transparent),var(--dsw-specific-menu,transparent)),var(--dsw-alias-bg-layer-2,#24262d)'), 'tooltip must use an opaque base with theme fill')
 })
 
-test('stop dots are solid and dragging tracks the finger before snapping', () => {
-  assert.match(source, /background:#f5f6f8;box-shadow/)
-  assert.match(source, /\.dsh-codex-reasoning-effort-slider-dot\.passed\{background:#ffffff;opacity:\.98\}/)
+test('dragging tracks the finger before snapping without fixed white markers', () => {
+  assert.doesNotMatch(source,/slider-dot/)
+  assert.doesNotMatch(source,/setHovered/)
   assert.match(source, /function ratioAt\(event\)/)
   assert.match(source, /setDragPos\(ratioAt\(event\)\)/)
   assert.match(source, /dragPos === null \? fraction : dragPos/)
@@ -139,9 +138,9 @@ test('client only uses authenticated native Remote and no fetch route',()=>{
   assert.match(source,/ctx\.remote\.\$mount/)
 })
 
-test('Ultra and Fast preserve the real stop markers above the animated track',()=>{
-  assert.match(source,/slider-dot\{position:absolute;z-index:1;/)
-  assert.match(source,/slider-dot\.covered\{opacity:1;transition-delay:0s\}/)
+test('Ultra and Fast retain animated particles and coordinate-based stops',()=>{
+  assert.match(source,/slider-particles/)
+  assert.doesNotMatch(source,/slider-dot/)
   assert.match(source,/const next = efforts\[nearest\(event\)\]\?\.id;/)
 })
 
@@ -151,4 +150,11 @@ test('thumb is decorative and pointer capture loss does not discard the gesture'
   assert.doesNotMatch(source,/onLostPointerCapture: discardDrag/)
   assert.match(source,/window\.addEventListener\(name,handler,true\)/)
   assert.match(source,/window\.removeEventListener\(name,handler,true\)/)
+})
+
+test('model affordance, Fast palette and native team row are visually coherent',()=>{
+  assert.match(source,/model-name'},modelName\), icon\('chevron', true\)/)
+  assert.match(source,/trigger\.ultra \.dsh-codex-reasoning-effort-slider-trigger-bolt\{color:#9b48eb\}/)
+  assert.match(source,/team-switch::after\{content:'';position:absolute;inset:0;/)
+  assert.match(source,/popup\{[^}]*linear-gradient\(var\(--dsw-specific-menu,transparent\),var\(--dsw-specific-menu,transparent\)\),var\(--dsw-alias-bg-layer-2,#24262d\)/)
 })

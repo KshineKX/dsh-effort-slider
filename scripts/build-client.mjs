@@ -1202,5 +1202,35 @@ patch("gesture cleanup on release", "        const next = efforts[nearest(event)
 patch("cancel only matching active gesture", "      function discardDrag() {\n        if (!dragRef.current) return;\n        dragRef.current = false;", "      function discardDrag(event) {\n        if (!dragRef.current || (event?.pointerId !== undefined && event.pointerId !== dragPointerRef.current)) return;\n        dragCleanupRef.current?.();\n        dragRef.current = false;")
 patch("always current handlers for window listeners", "      function keyDown(event) {", "      dragHandlersRef.current = {move:pointerMove,finish,discard:discardDrag};\n      function keyDown(event) {")
 patch("lost capture must not cancel physical drag", "onPointerCancel: discardDrag, onLostPointerCapture: discardDrag,", "onPointerCancel: discardDrag,")
+// 0.2.28: visual refinements requested after Windows review; no fixed
+// markers, preserve particles; model switch gets its own affordance.
+patch("remove fixed stop nodes", `            ...efforts.map((effort, i) => h('i', { key: effort.id,
+              className: \`dsh-codex-reasoning-effort-slider-dot\${i <= index ? ' passed' : ''}\${i < index ? ' covered' : ''}\${hovered === i ? ' hovered' : ''}\`,
+              style: { '--dsh-codex-reasoning-effort-slider-tick': efforts.length > 1 ? i / (efforts.length - 1) : 0 } })),
+`, "")
+patch("remove unused hover state", "      const [hovered, setHovered] = useState(-1);\n", "")
+patch("remove stop hover", "        setDragging(true); setHovered(-1);", "        setDragging(true);")
+patch("remove stop hover coordinates", `        } else {
+          const i = nearest(event), box = railRef.current.getBoundingClientRect();
+          const tickX = box.left + 13 + i / Math.max(1, efforts.length - 1) * (box.width - 26);
+          setHovered(Math.abs(event.clientX - tickX) < 10 && i !== index ? i : -1);
+        }
+`, "        }\n")
+patch("remove unused pointer leave", "              onPointerLeave: () => setHovered(-1), onKeyDown: keyDown", "              onKeyDown: keyDown")
+patch("remove dot transition selector", ",.dsh-codex-reasoning-effort-slider-rail.dragging .dsh-codex-reasoning-effort-slider-dot{transition:none}", "{transition:none}")
+source = source.split('\n').filter(line=>!line.trimStart().startsWith('.dsh-codex-reasoning-effort-slider-dot')&&!line.includes('.dsh-codex-reasoning-effort-slider-dot.covered{opacity:1')).join('\n')
+patch("model name chevron", `              h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose'), icon('chevron', true)),
+              h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, modelName)),`, `              h('span', { className: 'dsh-codex-reasoning-effort-slider-heading' }, currentLabel || t('choose')),
+              h('span', { className: 'dsh-codex-reasoning-effort-slider-model' }, h('span',{className:'dsh-codex-reasoning-effort-slider-model-name'},modelName), icon('chevron', true))),`)
+patch("model name layout", "model{display:block;max-width:100%;height:18px;", "model{display:flex;align-items:center;justify-content:center;gap:3px;max-width:100%;height:18px;")
+patch("model name ellipsis and arrow", ".dsh-codex-reasoning-effort-slider-heading .dsh-codex-reasoning-effort-slider-icon{width:10px;height:10px;color:var(--dsw-alias-label-caption)}", ".dsh-codex-reasoning-effort-slider-model .dsh-codex-reasoning-effort-slider-icon{width:10px;height:10px;color:var(--dsw-alias-label-caption)}\n      .dsh-codex-reasoning-effort-slider-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}")
+patch("same Fast icon palette", "color:var(--dsw-alias-label-primary)}\n      .dsh-codex-reasoning-effort-slider-compact", "color:#3988f6}\n      .dsh-codex-reasoning-effort-slider-trigger.ultra .dsh-codex-reasoning-effort-slider-trigger-bolt{color:#9b48eb}\n      .dsh-codex-reasoning-effort-slider-compact")
+patch("describe active Fast", "\${modelName} \${triggerLabel}\${teamEnabled", "\${modelName} \${triggerLabel}\${fast ? ' · ' + t('fast') : ''}\${teamEnabled")
+const opaqueMenu = "background:linear-gradient(var(--dsw-specific-menu,transparent),var(--dsw-specific-menu,transparent)),var(--dsw-alias-bg-layer-2,#24262d)"
+patch("opaque menu with native theme tokens", "background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-2));border-radius:14px", opaqueMenu+";border-radius:14px")
+patch("opaque tooltip with native theme tokens", "background:var(--dsw-specific-menu,#24262d);box-shadow", opaqueMenu+";box-shadow")
+patch("native team row spacing", "left:12px;right:12px;bottom:4px;height:36px;border-top:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--dsw-alias-label-primary)", "left:8px;right:8px;bottom:3px;height:34px;padding:0 4px;border-radius:var(--dsw-radius-md);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:400;line-height:20px;color:var(--dsw-alias-label-primary)")
+patch("native team row divider and full row pointer target", ".dsh-codex-reasoning-effort-slider-team-label{", ".dsh-codex-reasoning-effort-slider-team-row::before{content:'';position:absolute;top:-4px;left:4px;right:4px;height:1px;background:var(--dsw-alias-border-l2);pointer-events:none}\n      .dsh-codex-reasoning-effort-slider-team-row .dsh-codex-reasoning-effort-slider-team-switch{position:static;flex:none}\n      .dsh-codex-reasoning-effort-slider-team-switch::after{content:'';position:absolute;inset:0;border-radius:var(--dsw-radius-md)}\n      .dsh-codex-reasoning-effort-slider-team-row:has(.dsh-codex-reasoning-effort-slider-team-switch:not(:disabled)):hover{background:var(--dsw-alias-interactive-bg-hover)}\n      .dsh-codex-reasoning-effort-slider-team-label{")
+patch("native team switch row", "h(Switch,{label:t('team'),checked:", "h(Switch,{className:'dsh-codex-reasoning-effort-slider-team-switch',label:t('team'),checked:")
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')
