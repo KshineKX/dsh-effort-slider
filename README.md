@@ -40,7 +40,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 | 滑杆拖到 Off / Low / High（以及 GPT 的 Medium / XHigh） | 通过共享 `ModelDirectory.select()` 切换推理强度；Host 解除注入 |
 | 滑杆拖到 **Max** | 切到 `max`；**不注入**提示词（纯 max 档，琥珀色 + 粒子常速） |
 | 滑杆拖到 **Ultra**（所有有 max 的路由都出现） | 切到 `max` **并** 让本会话注入提示词（DeepSeek 用预算无上限，其余路由用中立文案） |
-| 点模型名 | 进入模型切换面板（与原生一样走 `ModelDirectory`） |
+| 点击输入栏模型按钮 → 模型 | 使用 DSH 原生模型选择；滑杆面板不重复提供模型列表 |
 | `Fast` 闪电开关 | 打开后注入「快速模式」提示词（速度优先、少发散、少重复验证），可与任意档位组合 |
 | 回合进行中改档 | 记住完整的模型选择与提示词开关意图，等回合结束提交；宿主再检查运行状态 |
 | 从 `/model` 命令改档 | 按已确认选择对账，不匹配自动解除；不自动开启合成 Ultra。对同一已选 `max` 的原生无变化操作无法区分，使用滑杆的纯 Max 解除 |
@@ -119,8 +119,8 @@ DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径�
 5. **工具提示（Tooltip）不透明**：Fast 与「重置为默认」的说明气泡原来也用
    `--dsw-alias-bg-layer-2`（大黑塔把它设为透明），文字会浮在页面内容上；现在改用不透明菜单面
    + 细边框 + 阴影，两个气泡都清晰可读。
-6. **档位配色**：Low 绿色、High 蓝色、Max 琥珀色（`#fbbf24 → #f97316`）、Ultra 紫色；填充、标题和
-   触发器档位文字都由轨道的 `data-effort` 驱动，和主题无关。
+6. **档位配色**：Low 绿色、High 蓝色、Max 琥珀色（`#fbbf24 → #f97316`）、Ultra 紫色；滑杆填充和
+   面板档位标题都由轨道的 `data-effort` 驱动，和主题无关。
 7. **粒子流动**：白点漂移速度按档位/开关叠加：Low+Fast 约 `21.6 px/s`，High+Fast 约 `54 px/s`，
    Max `68 px/s`（不点 Fast 也会动），Max+Fast `95 px/s`，Ultra `68 px/s`，Ultra+Fast `118 px/s`
    （带 1.2 秒加速段）。白点位图绘制后由 CSS transform 驱动漂移，旨在减少持续重绘；尚未测量帧率。
@@ -131,7 +131,7 @@ DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径�
     Host 还开着」。
 11. **回合进行中改档会排队到回合结束**：用 `sessions.binding(id).session.getSnapshot().running`
     判断真实运行状态（DSH 0.2.x 没有 `turnOf/isRunning` 这类方法），队列保存**完整选择**
-    （provider/model/effort），回合结束后补交；排队期间保留所选档位预览。
+    （provider/model/effort），回合结束后补交；排队期间保留所选档位预览，关闭原生面板不丢弃队列。若之后修改原生模型选择，则以新选择为准。
 12. 预览与自检：`scripts/build-client.mjs` 可重复产出 bundle，测试里锁定滑轨几何、实体手柄、
     工具提示不透明、档位配色、合成层粒子、拖动逻辑、reset/排队行为（含 VM 组件回调测试）。
 13. **Max / Ultra 拆档 + provider 门控（0.2.19 历史行为）**：DeepSeek 路由在原生四档之上合成一个 Ultra
