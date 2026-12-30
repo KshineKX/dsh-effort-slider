@@ -1,8 +1,8 @@
-# HANDOFF · dsh-effort-slider 0.2.29
+# HANDOFF · dsh-effort-slider 0.2.30
 
-## 本地组合说明
+## 组合说明
 
-本工作树保留 PR #2 的 0.2.29 清单和提交历史，追加独立修正、持续驱动与前端整合。原 PR 的 Windows 报告仅针对原候选。持续功能见 docs/PERSISTENT.md。打包保留 PROVENANCE.md、NOTICE.md、LICENSE、LICENSES、typert.js 和构建输入。临时 Web 启动器、身份、测试适配器、依赖及运行库不得进入插件包。
+本版以 PR #2 的 0.2.29 为基础，保留其提交历史，并追加独立修正、持续驱动与前端整合。原 PR 的 Windows 报告仅针对原候选。持续功能见 docs/PERSISTENT.md。打包保留 PROVENANCE.md、NOTICE.md、LICENSE、LICENSES、typert.js 和构建输入。临时 Web 启动器、身份、测试适配器、依赖及运行库不得进入插件包。
 
 ## 适配范围
 

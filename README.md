@@ -1,8 +1,8 @@
 # dsh-effort-slider
 
-> **本地三线体验版，未发布。** 以 PR #2 修正版 0.2.29 为底，保留清单版本，另接入 [持续模式](docs/PERSISTENT.md) 与实验滑块。插件作者、历史与本次改动见 [来源](PROVENANCE.md)。原 PR 验收不涵盖这次整合。
+> **0.2.30 开发者预览版。** 基于 PR #2 的宿主适配，接入实验性的 [持续模式](docs/PERSISTENT.md) 和滑块交互。插件作者与来源见 [PROVENANCE.md](PROVENANCE.md)。原 PR 的验收不涵盖本次整合。
 >
-> 空闲会话点击 ∞ 或拖到右端按住约 1 秒。开启后锁定档位，暂停 Ultra 提示，Fast 可独立切换。等待中再次点击会中止等待及本轮。首次 complete 可跳过复核，验收证据仍需自行检查。
+> 空闲会话点击 ∞ 或拖到右端按住约 1 秒。开启后锁定档位，暂停 Ultra 提示，Fast 可独立切换。等待不代表完成：到期后可自动唤醒复查，真正结束后恢复原档；等待中再次点击会中止等待及本轮。首次 complete 可跳过复核，验收证据仍需自行检查。
 
 DSH（DeepSeek Harness）composer 里的 **Codex 质感推理强度滑杆**。UI 基于 MIT 许可的
 [DSH-Codex-reasoning-effort-slider](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider)
@@ -17,9 +17,9 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 ![历史滑杆动画预览](docs/preview.png)
 
-PR 基线版本为 0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-rc.5 <=0.4.0-rc.2`；这不代表范围内每个版本和平台均已实测。作者报告的 Windows Desktop 0.4.0-rc.2 安装、入口与弹层检查及其未验证项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。截图来自早期版本，动画保留。
+当前版本为 0.2.30；PR 基线版本为 0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-rc.5 <=0.4.0-rc.2`；这不代表范围内每个版本和平台均已实测。作者报告的 Windows Desktop 0.4.0-rc.2 安装、入口与弹层检查及其未验证项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。截图来自早期版本，动画保留。
 
-项目目标仓库为 [KshineKX/dsh-effort-slider](https://github.com/KshineKX/dsh-effort-slider)。本版宿主基线由 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 提供，来源与作者见 [PROVENANCE.md](PROVENANCE.md)；在候选合入或发布前，目标仓库默认分支不一定包含本版本。
+项目目标仓库为 [KshineKX/dsh-effort-slider](https://github.com/KshineKX/dsh-effort-slider)。本版宿主基线由 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 提供，来源与作者见 [PROVENANCE.md](PROVENANCE.md)。
 
 ## 它是什么
 
@@ -65,18 +65,18 @@ PR 基线版本为 0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-r
 
 ## 安装
 
-插件清单要求 Node.js ≥ 22.19.0，DSH 版本满足 `>=0.3.0-rc.5 <=0.4.0-rc.2`。DSH 自身可能要求更高的 Node 版本，以实际宿主要求为准。**0.3.0-rc.4 不满足此声明**；该候选也不包含旧版的 0.2.x 兼容范围。标准 SemVer 默认规则会排除 0.3.1-rc.1。实际 DSH 0.4.0-rc.2 的 dsh-app-boot 使用 includePrerelease=true，模拟此版本时通过范围判定。这里只在 0.4.0-rc.2 实跑本次组合。声明范围是安装门槛，不是每个版本和平台的实测保证。
+插件清单要求 Node.js ≥ 22.19.0，DSH 版本满足 `>=0.3.0-rc.5 <=0.4.0-rc.2`。DSH 自身可能要求更高的 Node 版本，以实际宿主要求为准。**0.3.0-rc.4 不满足此声明**；本版本也不包含旧版的 0.2.x 兼容范围。标准 SemVer 默认规则会排除 0.3.1-rc.1。实际 DSH 0.4.0-rc.2 的 dsh-app-boot 使用 includePrerelease=true，模拟此版本时通过范围判定。这里只在 0.4.0-rc.2 实跑本次组合。声明范围是安装门槛，不是每个版本和平台的实测保证。
 
 升级前请备份旧插件和状态文件，并保留可回退版本。作者报告的已测环境及 Windows 拖动、键盘和真实推理等未测项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)；Mac 实际宿主适配另需验证。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
 
 **方式一：插件管理页（推荐）**
 
-DSH 侧栏 **Plugins → Add plugin**，粘贴已核实的源码或本地目录路径，安装后重启 DSH。候选未发布前应核对具体提交及兼容范围；不要把目标仓库默认分支当成已包含本候选。
+DSH 侧栏 **Plugins → Add plugin**，粘贴已核实的源码或本地目录路径，安装后重启 DSH。安装前请核对具体版本及宿主兼容范围。
 
 **方式二：命令行**
 
 ```bat
-:: 仅当目标仓库默认分支已包含所需版本时使用；否则请先核实候选来源
+:: 从目标仓库安装前，请确认默认分支包含所需版本
 "%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:KshineKX/dsh-effort-slider
 
 :: 或从本地目录
