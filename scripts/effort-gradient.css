@@ -1,0 +1,30 @@
+      /* Colours come from the continuous pointer position. Keep the Ultra
+         shimmer and sparkles, but do not layer a second discrete hue over it. */
+      .pickerNS-popup[data-persistent=off] .pickerNS-rail .pickerNS-fill::after{display:none}
+      .pickerNS-popup[data-persistent=off] .pickerNS-rail.dragging .pickerNS-fill{
+        width:calc((100% - 26px)*var(--pickerNS-pos,0) + 26px);
+        opacity:var(--pickerNS-reveal,1);transition:none}
+      .pickerNS-popup[data-scrubbing=true] .pickerNS-heading,
+      .pickerNS-trigger[data-scrubbing=true] .pickerNS-trigger-effort{transition:none}
+      .pickerNS-popup[data-scrubbing=true] .pickerNS-persistent[aria-disabled=true]{
+        opacity:1;cursor:grabbing}
+
+      .pickerNS-persistent{touch-action:none;user-select:none;-webkit-user-select:none}
+      .pickerNS-popup[data-joining] .pickerNS-rail{transition:none;overflow:visible;background:none}
+      .pickerNS-popup[data-joining] .pickerNS-rail :is(.pickerNS-knob,.pickerNS-burst){visibility:hidden}
+      .pickerNS-popup[data-joining][data-persistent=off] .pickerNS-rail :is(.pickerNS-fill,.pickerNS-sparks){
+        width:calc(100% - 5px + var(--pickerNS-advance));border-radius:16px;transition:none}
+      .pickerNS-popup[data-joining=out][data-persistent=on] .pickerNS-rail{
+        overflow:hidden;clip-path:inset(0 calc(14px + var(--pickerNS-pull)) 0 0)}
+      .pickerNS-popup[data-split=true] .pickerNS-rail{transition:none;pointer-events:none}
+      .pickerNS-popup[data-split=true]:not([data-joining]) .pickerNS-persistent{
+        color:var(--dsw-alias-label-primary);background:var(--persist-gray);box-shadow:none;transition:none}
+      .pickerNS-popup[data-joining] .pickerNS-persistent:before{display:none}
+      .pickerNS-popup[data-holding=true] .pickerNS-heading{color:var(--persist-ink)}
+      .pickerNS-popup[data-scrubbing=true] .pickerNS-main{cursor:grabbing;user-select:none}
+      .pickerNS-popup[data-scrubbing=true] .pickerNS-sparks{transition:none}
+
+      /* Ultra is white in either theme, including the detached return preview.
+         Leave the bridge, snap animation and active purple glyph untouched. */
+      .pickerNS-popup[data-persistent=off][data-effort=ultra]:not([data-joining]) .pickerNS-persistent{
+        background:#fff;color:#69696d}

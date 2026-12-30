@@ -1,0 +1,23 @@
+      [data-chat-running]:has(> span:last-child > .pickerNS-response-origin){display:none}
+      .pickerNS-response{
+        display:flex;align-self:center;justify-content:center;width:fit-content;max-width:100%;flex:none;
+        margin:0 auto max(0px,calc(8.5px - var(--dsh-composer-stack-gap,6px)));pointer-events:none}
+      .pickerNS-response-pill{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+        height:37.5px;min-width:130.5px;padding:0 13px;white-space:nowrap;border-radius:999px;
+        background:#fff;color:#171717;border:1px solid #e6e6e6;font:500 14px/1 var(--dsw-font-family);
+        box-shadow:0 1px 4px #00000014;animation:pickerNS-response-enter .22s ease-out both}
+      .pickerNS-response-pill svg{display:block;flex:none;color:#ac99c7;margin-right:9px}
+      .pickerNS-response-sweep{stroke:#552d8b;animation:pickerNS-response-motion 2s linear infinite}
+      @keyframes pickerNS-response-motion{from{stroke-dashoffset:42}to{stroke-dashoffset:-58}}
+      @keyframes pickerNS-response-enter{from{transform:translateY(4px);opacity:0}to{transform:none;opacity:1}}
+      .pickerNS-response-time{margin-left:10px;color:#777;font-weight:400;font-variant-numeric:tabular-nums}
+      .pickerNS-response[data-phase=resting] .pickerNS-response-pill{color:#606060}
+      .pickerNS-response[data-phase=resting] svg{color:#707070}
+      body[data-ds-dark-theme] .pickerNS-response-pill{background:#262626;border-color:#313131;color:#ededed;box-shadow:0 1px 5px #0002}
+      body[data-ds-dark-theme] .pickerNS-response-pill svg{color:#705792}
+      body[data-ds-dark-theme] .pickerNS-response-sweep{stroke:#b48bf8}
+      body[data-ds-dark-theme] .pickerNS-response-time{color:#a6a6a6}
+      body[data-ds-dark-theme] .pickerNS-response[data-phase=resting] svg,
+      body[data-ds-dark-theme] .pickerNS-response[data-phase=resting] .pickerNS-response-pill{color:#aaa}
+      @media(prefers-reduced-motion:reduce){.pickerNS-response-pill,.pickerNS-response-sweep{animation:none}}
+      @media(forced-colors:active){.pickerNS-response-pill svg{color:CanvasText}.pickerNS-response-sweep{stroke:Highlight}}

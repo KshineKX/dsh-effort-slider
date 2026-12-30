@@ -12,6 +12,7 @@
  *
  * The client uses authenticated Typert Remote scoped to the requested session.
  */
+import { createPersistent, unavailable } from './lib/persistent.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { makeFastGate, makeGate, selectionProvider } from './lib/gate.js'
@@ -68,7 +69,9 @@ const DEFAULTS = {
  * @param ctx - plugin context carrying systemPrompt and the native Remote services.
  * @param config - profile-supplied overrides.
  */
-export function apply(ctx, config) {
+export function apply(ctx, config) { mount(ctx, config) }
+
+export function mount(ctx, config) {
   const cfg = { ...DEFAULTS, ...(config !== null && typeof config === 'object' ? config : {}) }
   const file = path.join(dshHome(), 'effort-slider.json')
   let state = readState(file)
@@ -81,6 +84,28 @@ export function apply(ctx, config) {
       /* diagnostics never affect the request path */
     }
   }
+  const warn = (line) => {
+    try {
+      if (ctx.logger && typeof ctx.logger.warn === 'function') ctx.logger.warn('[effort-slider] ' + line)
+    } catch {
+      /* a host without a logger still works */
+    }
+  }
+
+  // Hosts without scoped tools keep their existing slider and prompt behavior.
+  let persistent
+  if (cfg.enabled === true && cfg.persistentEnabled !== false && typeof ctx.on === 'function') {
+    ctx.inject(['tools', 'agents'], (runtime) => {
+      if (typeof runtime.tools?.include !== 'function' || typeof runtime.agents?.get !== 'function' ||
+          typeof runtime.agents.currentInitiator !== 'function') return
+      const driver = createPersistent(runtime, cfg, warn)
+      persistent = driver
+      runtime.effect(() => () => {
+        if (persistent === driver) persistent = undefined
+      }, 'effort-slider: detach persistent driver')
+    })
+  }
+
   const recordFor = (sessionId) => recordOf(state, sessionId)
   const throttleGate = makeGate(cfg, recordFor)
   const fastGate = makeFastGate(cfg, recordFor)
@@ -103,7 +128,7 @@ export function apply(ctx, config) {
         name: THROTTLE_SECTION,
         order: THROTTLE_ORDER,
         interpolate: false,
-        text: (context) => (throttleGate(context) ? noticeFor(context) : ''),
+        text: (context) => (!persistent?.activeFor(context?.agent) && throttleGate(context) ? noticeFor(context) : ''),
       }),
     'effort-slider: throttle section',
   )
@@ -113,12 +138,19 @@ export function apply(ctx, config) {
         name: FAST_SECTION,
         order: FAST_ORDER,
         interpolate: false,
-        text: (context) => (fastGate(context) ? String(cfg.fastNotice) : ''),
+        text: (context) => {
+          if (!fastGate(context)) return ''
+          // Fast remains opt-in. A persistent turn must still observe all
+          // checks, approval boundaries, requested waits and stop conditions.
+          return persistent?.activeFor(context?.agent)
+            ? '快速模式下优先推进主线，简短汇报。保留所有必要验证，遵守原定等待间隔、审批和停止条件。'
+            : String(cfg.fastNotice)
+        },
       }),
     'effort-slider: fast section',
   )
 
-  const controller = createController({ cfg, file, getState:()=>state, setState:next=>{ state=next }, log })
+  const controller = createController({ cfg, file, driver:()=>persistent, getState:()=>state, setState:next=>{ state=next }, log })
   // Public Typert Remote works with native Desktop IPC and authenticated Web peers.
   ctx.inject(['typert','agents','sessions','sessionQuery'], async scope => {
     const { EffortSliderService } = await import('./lib/remote-service.js')
@@ -127,10 +159,11 @@ export function apply(ctx, config) {
   })
 
   log('mounted (records: ' + String(Object.keys(state.sessions).length) + ')')
+  return controller
 }
 
 /** Host-side checks do not rely on a browser claiming a request is idle. */
-export function createController({cfg,file,getState,setState,log=()=>{}}) {
+export function createController({cfg,file,getState,setState,driver=()=>undefined,log=()=>{}}) {
   let scope
   const assertSession = async id => {
     if (typeof id !== 'string' || id.length === 0 || id.length > 200 || !scope) throw Error('Session unavailable')
@@ -144,6 +177,7 @@ export function createController({cfg,file,getState,setState,log=()=>{}}) {
     const record = recordOf(getState(), id)
     return { enabled: cfg.enabled === true && record?.throttle === true, fast: cfg.enabled === true && record?.fast === true,
       pluginEnabled: cfg.enabled === true,
+      persistent: driver()?.snapshot(id) ?? unavailable(),
       selection:record?.throttle === true ? {provider:record.provider,model:record.model,reasoningEffort:record.topEffortId} : null }
   }
   return {
@@ -153,7 +187,19 @@ export function createController({cfg,file,getState,setState,log=()=>{}}) {
       await assertSession(id)
       if (cfg.enabled !== true) throw Error('Effort slider disabled')
       const agent = scope.agents.get(id)
-      if (agent?.status === 'running') throw Error('Session is running; retry after the turn')
+      const persistent = driver()
+      if (Object.hasOwn(patch, 'persistent')) {
+        if (typeof patch.persistent !== 'boolean' || Object.keys(patch).length !== 1) throw Error('Invalid persistent update')
+        if (!persistent) throw Error('unsupported-host')
+        const error = persistent.set(id, patch.persistent)
+        if (error) throw Error(error)
+        return payload(id)
+      }
+      // Only a Fast-only preference change may coexist with a persistent run.
+      const active = agent && persistent?.activeFor(agent)
+      const fastOnly = typeof patch.fast === 'boolean' && Object.keys(patch).length === 1
+      if (active && !fastOnly) throw Error('Persistent selection locked')
+      if (agent?.status === 'running' && !(active && fastOnly)) throw Error('Session is running; retry after the turn')
       if (typeof patch.enabled !== 'boolean' && typeof patch.fast !== 'boolean') throw Error('Invalid state update')
       const update = {}
       if (typeof patch.fast === 'boolean') update.fast=patch.fast

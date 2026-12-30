@@ -91,7 +91,7 @@ test('client bundle mounts the model seat and mounts native Remote', async () =>
     },
     slots: {
       inject(name, fn) {
-        assert.equal(name, 'conversation.input.model')
+        assert.ok(['conversation.input.model','conversation.input.dock'].includes(name))
         fn()
       },
       register(options, component) {
@@ -101,7 +101,8 @@ test('client bundle mounts the model seat and mounts native Remote', async () =>
     },
   }
   await mod.apply(ctx)
-  assert.equal(registrations.length, 1)
+  assert.equal(registrations.length, 2)
+  assert.equal(registrations.shift().options.name,'conversation.input.dock')
   assert.equal(registrations[0].options.name, 'conversation.input.model')
   assert.equal(registrations[0].options.priority, -1)
   assert.equal(registrations[0].options.children, undefined, 'do not redeclare native child slots')

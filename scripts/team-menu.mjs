@@ -12,12 +12,12 @@ export function integrateTeam(source, teamCode) {
   replace("      choose: 'Select model', effort: 'Reasoning effort',", "      team: 'Agent teamwork', teamHelp: 'Coordinate agents with a shared task board; token usage may increase', teamFailed: 'Team mode change failed', teamDefaultFailed: 'Session updated; new-session default not confirmed', teamConfirm: 'Disable agent teamwork?', teamWarning: 'Disabling stops shared task tools and coordination instructions; cache reuse, token usage and collaboration may be affected.', cancel: 'Cancel', confirm: 'Disable', choose: 'Select model', effort: 'Reasoning effort',")
   replace("function Selector({ directory, load, select, available, locked, sessionId, t }) {", `function Selector({ directory, load, select, available, locked, sessionId, t, useProjection, useSession, useSessions }) {
       // Exactly the host's root-session availability and persisted Team projection.
-      const mode = useProjection?.('agentTeam');
+      const teamMode = useProjection?.('agentTeam');
       const modelSelection = useProjection?.('modelSelection');
       const addressedChild = useSession?.(s=>s.subagent !== null);
       const listedChild = useSessions?.(s=>s.byId[sessionId]?.origin === 'subagent');
-      const teamAvailable = !addressedChild && !listedChild && mode !== undefined && mode !== null;
-      const teamEnabled = teamAvailable && mode.enabled === true;
+      const teamAvailable = !addressedChild && !listedChild && teamMode !== undefined && teamMode !== null;
+      const teamEnabled = teamAvailable && teamMode.enabled === true;
       const [teamBusy, setTeamBusy] = useState(false);
       const [teamConfirm, setTeamConfirm] = useState(false);
       const [teamNotice, setTeamNotice] = useState('');

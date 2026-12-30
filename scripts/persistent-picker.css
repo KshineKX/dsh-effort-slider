@@ -1,0 +1,76 @@
+      /* The picker grows from a 191px rail and separate 28px switch to a
+         232px track. pickerNS is expanded by build-client to the plugin NS. */
+      .pickerNS-popup,.pickerNS-root{
+        --persist-ink:color-mix(in srgb,var(--dsw-alias-label-primary,#111) 40%,#8b47f3);
+        --persist-gray:color-mix(in srgb,var(--dsw-alias-label-primary,#111) 10%,transparent);
+      }
+      .pickerNS-popup{width:256px;border-radius:16px;background:var(--dsw-alias-bg-layer-2,#fff);backdrop-filter:none;
+        box-shadow:0 0 0 .75px var(--dsw-alias-border-l1,#0002),0 10px 24px -6px #0002,0 2px 5px #00000005}
+      .pickerNS-main{height:98px}
+      .pickerNS-popup .pickerNS-menu-title{width:100%;justify-content:flex-start;cursor:pointer;
+        background:none;border:0;text-align:left;font-family:inherit;font-weight:400}
+      .pickerNS-menu-title:focus-visible{outline:2px solid var(--persist-ink);outline-offset:-2px}
+      .pickerNS-popup .pickerNS-heading{line-height:20px;font-size:14px;font-weight:450;transition:color .22s}
+      .pickerNS-popup .pickerNS-model{display:flex;align-items:center;line-height:18px;gap:1px;max-width:100%}
+      .pickerNS-model .pickerNS-icon{width:11px;height:11px;stroke-width:2}
+      .pickerNS-model-name,.pickerNS-persistent-status{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+      .pickerNS-popup .pickerNS-model-link:disabled,.pickerNS-popup[data-persistent=on] .pickerNS-tool:disabled{opacity:1;background:none}
+      .pickerNS-popup .pickerNS-fast{left:6px}
+      .pickerNS-popup .pickerNS-fast .pickerNS-tooltip{left:0;transform:none}
+      .pickerNS-popup .pickerNS-reset .pickerNS-tooltip{right:0}
+      .pickerNS-popup .pickerNS-tool:disabled .pickerNS-tooltip{display:none}
+      .pickerNS-popup .pickerNS-fast:not(.active){color:var(--dsw-alias-label-primary)}
+      .pickerNS-popup .pickerNS-fast.active .pickerNS-bolt{fill:currentColor}
+      .pickerNS-popup .pickerNS-fast .pickerNS-bolt{width:14px;height:14px}
+      .pickerNS-popup .pickerNS-reset{right:4px}
+      .pickerNS-popup .pickerNS-reset .pickerNS-icon{width:14px;height:14px}
+      .pickerNS-trigger[aria-expanded=true]{background:var(--persist-gray)}
+      .pickerNS-trigger[aria-expanded=true]>.pickerNS-icon{transform:none}
+      .pickerNS-root .pickerNS-trigger{border-radius:20px;color:var(--dsw-alias-label-primary);font-size:14px!important;padding:0 10px}
+      .pickerNS-trigger .pickerNS-trigger-effort,.pickerNS-trigger>.pickerNS-icon{color:var(--dsw-alias-label-caption)}
+      .pickerNS-trigger .pickerNS-trigger-effort{transition:color .22s}
+      .pickerNS-trigger[data-effort="xhigh"] .pickerNS-trigger-effort{color:var(--dsw-alias-label-caption)}
+      .pickerNS-trigger[data-persistent="on"] .pickerNS-trigger-effort,.pickerNS-popup[data-persistent="on"] .pickerNS-heading{
+        color:var(--persist-ink);font-weight:550}
+      .pickerNS-trigger[data-persistent="on"] .pickerNS-trigger-effort{font-weight:500}
+      .pickerNS-rail{top:60px;right:53px;height:24px;background:var(--persist-gray);transition:right .34s cubic-bezier(.22,.8,.2,1),background .25s}
+      .pickerNS-popup[data-effort="xhigh"][data-persistent="off"] .pickerNS-heading{color:#0875d8}
+      .pickerNS-popup .pickerNS-rail[data-effort="xhigh"] .pickerNS-fill{background:#0666bf}
+      .pickerNS-popup .pickerNS-knob{top:-1px;background:#fff;box-shadow:0 0 0 .6px #0001,0 1px 3px #0002;border:none}
+      .pickerNS-popup .pickerNS-noeffort{top:63px;right:53px}
+      /* Contain the entire animated stack below the real button. Positioning
+         alone allows a transformed particle layer to paint over the glyph. */
+      .pickerNS-popup .pickerNS-rail{isolation:isolate;z-index:0}
+      .pickerNS-persistent{position:absolute;right:12px;top:58px;width:28px;height:28px;z-index:2;box-sizing:border-box;display:grid;place-items:center;
+        border-radius:50%;padding:0;color:var(--dsw-alias-label-primary,#111);background:var(--persist-gray);
+        box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l1,#0001);transition:background .2s,color .2s,box-shadow .2s}
+      .pickerNS-persistent[aria-pressed=true]{color:#592d96;background:#fff;box-shadow:0 0 0 .65px #d6d6dd,0 1px 2px #0002}
+      .pickerNS-popup .pickerNS-persistent[aria-disabled=true]{cursor:not-allowed;opacity:.48}
+      .pickerNS-popup .pickerNS-persistent[aria-busy=true]{cursor:progress;opacity:.72}
+      .pickerNS-persistent:hover:not([aria-disabled=true]){box-shadow:0 0 0 2px color-mix(in srgb,var(--persist-ink) 32%,transparent)}
+      .pickerNS-popup .pickerNS-persistent:focus-visible{outline:2px solid var(--persist-ink);outline-offset:3px}
+      .pickerNS-popup[data-persistent=on] .pickerNS-rail{
+        right:12px;cursor:default;pointer-events:none;overflow:hidden;transition:none;
+        clip-path:inset(0 14px 0 0)}
+      .pickerNS-popup[data-persistent=on] .pickerNS-rail>:not(.pickerNS-persistent-drift){
+        opacity:0;transition:opacity .14s ease;pointer-events:none}
+      .pickerNS-persistent-drift{position:absolute;inset:0;z-index:5;pointer-events:none;
+        background:linear-gradient(90deg,#473267 0%,#7857a8 32%,#8963c0 46%,#8a5dc7 63%,#885bcb 74%,#8056bd 85%,#7450a5 100%);
+        animation:pickerNS-orbit-in .16s ease-out both}
+      .pickerNS-persistent-drift svg{display:block;width:100%;height:100%}
+      .pickerNS-popup[data-warning=true] .pickerNS-persistent[aria-pressed=true]::before{
+        content:"";position:absolute;inset:0;border:1px solid currentColor;border-radius:50%;pointer-events:none;
+        opacity:0;animation:pickerNS-orbit-press .24s ease-out}
+      @keyframes pickerNS-orbit-in{from{opacity:0}to{opacity:1}}
+      @keyframes pickerNS-orbit-press{0%{opacity:.6;transform:scale(.98)}40%{opacity:.48;transform:scale(1.38)}100%{opacity:0;transform:scale(1.54)}}
+      .pickerNS-persistent-status{max-width:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+      .pickerNS-persistent-status[role=alert]{color:var(--dsw-alias-state-error-primary,#c04335)}
+      .pickerNS-popup[data-persistent=on] .pickerNS-model-link{left:24px;right:24px}
+      .pickerNS-popup[data-persistent=on] .pickerNS-fast.active{color:#3988f6}
+      .pickerNS-popup[data-persistent=on] .pickerNS-fast .pickerNS-bolt{fill:currentColor;stroke-width:.7}
+      .pickerNS-popup[data-warning=true] .pickerNS-persistent-status{font-weight:500;animation:pickerNS-hint 1.6s ease both}
+      @keyframes pickerNS-hint{0%,100%{opacity:0;transform:translateY(2px)}16%,86%{opacity:1;transform:translateY(0)}}
+      @media(prefers-reduced-motion:reduce){
+        .pickerNS-popup,.pickerNS-popup *,.pickerNS-popup *::before,.pickerNS-popup *::after,.pickerNS-trigger *{
+          animation:none!important;transition:none!important}
+      }

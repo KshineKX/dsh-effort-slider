@@ -1,0 +1,28 @@
+      .pickerNS-main>.pickerNS-merge-bridge{
+        position:absolute;right:6px;top:50px;width:80px;height:44px;max-width:none;overflow:visible;
+        pointer-events:none;z-index:1;filter:drop-shadow(0 1px 1px #0002)}
+      .pickerNS-merge-bridge *,.pickerNS-hold-glyph{pointer-events:none}
+      :is(.pickerNS-popup,.pickerNS-main):is([data-joining=in],[data-joining=out]) .pickerNS-persistent{
+        color:#69696d;background:transparent;box-shadow:none;opacity:1;transition:none;cursor:grabbing}
+      :is(.pickerNS-popup,.pickerNS-main)[data-holding=true] .pickerNS-persistent{color:#592d96}
+      .pickerNS-hold-progress{stroke-dashoffset:1;animation:pickerNS-trace var(--hold-ms,1000ms) linear both}
+      @keyframes pickerNS-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+
+      /* Animate only the white base. Never move the actual hit target or
+         scale its icon, and avoid a second click pulse during the merge. */
+      :is(.pickerNS-popup,.pickerNS-main)[data-snapping=true] .pickerNS-merge-bridge{visibility:hidden}
+      :is(.pickerNS-popup,.pickerNS-main)[data-snapping=true] .pickerNS-persistent[aria-pressed=true]{
+        color:#592d96;isolation:isolate;background:transparent;box-shadow:none;opacity:1;transition:none}
+      :is(.pickerNS-popup,.pickerNS-main)[data-snapping=true] .pickerNS-persistent[aria-pressed=true]::before{visibility:hidden}
+      :is(.pickerNS-popup,.pickerNS-main)[data-snapping=true] .pickerNS-persistent[aria-pressed=true]::after{
+        content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:white;border-radius:50%;
+        box-shadow:0 0 0 .65px #d6d6dd,0 1px 2px #0002;
+        animation:pickerNS-merge-snap .28s cubic-bezier(.28,.05,.22,1) both}
+      @keyframes pickerNS-merge-snap{
+        0%{transform:translateX(-11px) scale(1.74,1.10)}
+        36%{transform:translateX(-1px) scale(1.27,1.26)}
+        73%{transform:translateX(.4px) scale(.96,.97)}
+        100%{transform:none}}
+      @media(prefers-reduced-motion:reduce){
+        .pickerNS-hold-progress,.pickerNS-persistent::after{animation:none!important}
+      }

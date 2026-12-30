@@ -51,15 +51,15 @@ test('fast mode drifts the spark dots on the compositor, high faster than low', 
   assert.match(source, /\.dsh-codex-reasoning-effort-slider-sparks-track\{[^}]*animation:dsh-codex-reasoning-effort-slider-sparkdrift/)
   assert.match(source, /@keyframes dsh-codex-reasoning-effort-slider-sparkdrift\{from\{transform:translate3d\(0,0,0\)\}to\{transform:translate3d\(-50%,0,0\)\}\}/)
   assert.match(source, /const effortSpeed = current\.effort === 'low' \? 0\.18 : current\.effort === 'high' \? 0\.45 : 0\.3/)
-  assert.match(source, /const speed = current\.ultra \? \(current\.fast \? 1 : 0\.65\) : current\.fast \? effortSpeed : 0\.65/)
+  assert.match(source, /current\.fast \? 120 \* effortSpeed : 0/)
   assert.match(source, /current\.ultra\s*\n?\s*\? \(current\.fast \? 118 : 68\)/)
-  assert.match(source, /const seconds = m\.speed > 0\.5 \? fillWidth \/ m\.speed : 2\.75/)
+  assert.match(source, /animation\.updatePlaybackRate\(speed \* sparkBaseSeconds \/ sparkTileWidth\)/)
   assert.match(source, /const span = current\.ultra \? 1200 : isMax \? 800 : 600/)
   assert.match(source, /const eased = accelerating \? 1 \+ c3 \* q \* q \* q \+ c1 \* q \* q : p \* p \* \(3 - 2 \* p\)/)
-  assert.match(source, /seconds\.toFixed\(2\) \+ 's'/)
+  assert.match(source, /seconds\.toFixed\(3\) \+ 's'/)
   assert.match(source, /effort: visualEffort/)
   assert.ok(!source.includes('m.travel'), 'the per-frame particle travel must be gone; CSS owns the drift')
-  assert.ok(/paintDots\(width\)/.test(source), 'the dot sprite must be painted once, not every frame')
+  assert.ok(/const retime = normalSparkDrift\(track\)/.test(source), 'the dot sprite must be painted once, not every frame')
 })
 
 test('client bundle replaces the composer model seat through the documented priority rule', () => {
@@ -141,19 +141,19 @@ test('client only uses authenticated native Remote and no fetch route',()=>{
 test('Ultra and Fast retain animated particles and coordinate-based stops',()=>{
   assert.match(source,/slider-particles/)
   assert.doesNotMatch(source,/slider-dot/)
-  assert.match(source,/const next = efforts\[nearest\(event\)\]\?\.id;/)
+  assert.match(source,/const next = Number\.isFinite\(event\.clientX\) \? efforts\[nearest\(event\)\]\?\.id/)
 })
 
 test('thumb is decorative and pointer capture loss does not discard the gesture',()=>{
   assert.match(source,/slider-knob\{[^}]*pointer-events:none/)
   assert.match(source,/slider-rail\{[^}]*user-select:none[^}]*-webkit-app-region:no-drag/)
   assert.doesNotMatch(source,/onLostPointerCapture: discardDrag/)
-  assert.match(source,/window\.addEventListener\(name,handler,true\)/)
-  assert.match(source,/window\.removeEventListener\(name,handler,true\)/)
+  assert.match(source,/window\.addEventListener\?\.\(name,fn,true\)/)
+  assert.match(source,/window\.removeEventListener\?\.\(name,fn,true\)/)
 })
 
 test('model affordance, Fast palette and native team row are visually coherent',()=>{
-  assert.match(source,/model-name'},modelName\), icon\('chevron', true\)/)
+  assert.match(source,/model-name' }, modelName\), icon\('chevron', true\)/)
   assert.match(source,/trigger\.ultra \.dsh-codex-reasoning-effort-slider-trigger-bolt\{color:#9b48eb\}/)
   assert.match(source,/team-switch::after\{content:'';position:absolute;inset:0;/)
   assert.match(source,/popup\{[^}]*linear-gradient\(var\(--dsw-specific-menu,transparent\),var\(--dsw-specific-menu,transparent\)\),var\(--dsw-alias-bg-layer-2,#24262d\)/)

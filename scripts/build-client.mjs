@@ -18,6 +18,8 @@
  * Run: node scripts/build-client.mjs
  */
 import fs from 'node:fs'
+import { addPersistentPicker } from './persistent-picker.mjs'
+import { addEffortGradient } from './effort-gradient.mjs'
 import { integrateTeam } from './team-menu.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -745,27 +747,35 @@ patch(
         };`,
 )
 
-// ---- 0.2.10: move the spark drift onto the compositor (CSS transform track) ----
+// Paint two fixed-size tiles. The parent clips the moving track to match
+// the fill, even while the knob crosses a stop or drags toward ∞.
+const normalSparks = fs.readFileSync(path.join(here, 'normal-sparks.js'), 'utf8').replace(/\r\n/g, '\n').trimEnd()
 
 patch(
   'spark track ref',
   '      const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null);',
-  '      const canvasRef = useRef(null), burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);',
+  '      const burstRef = useRef(null), triggerRef = useRef(null), trackRef = useRef(null);',
 )
 
 patch(
   'sparks markup uses a compositor track',
   `            h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks' }, h('canvas', { ref: canvasRef, className: 'dsh-codex-reasoning-effort-slider-particles', width: 496, height: 52 })),`,
-  `            h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks' },
-              h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks-track', ref: trackRef },
-                h('canvas', { ref: canvasRef, className: 'dsh-codex-reasoning-effort-slider-particles', width: 496, height: 52 }))),`,
+  `            h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks', 'aria-hidden': true },
+              h('div', { className: 'dsh-codex-reasoning-effort-slider-sparks-track', ref: trackRef,
+                style: { width: sparkTileWidth * 2, height: sparkTileHeight } },
+                [0, 1].map(key => h('canvas', { key, className: NS + '-particles',
+                  width: sparkTileWidth * 2, height: sparkTileHeight * 2,
+                  style: { width: sparkTileWidth, height: sparkTileHeight } })))),`,
 )
 
 patch(
   'spark CSS uses a compositor track',
   '      .dsh-codex-reasoning-effort-slider-particles{display:block;width:var(--dsh-codex-reasoning-effort-slider-rail-width,248px);height:26px}',
-  `      .dsh-codex-reasoning-effort-slider-sparks-track{position:absolute;inset:0;display:flex;width:200%;height:26px;will-change:transform;animation:dsh-codex-reasoning-effort-slider-sparkdrift var(--dsh-codex-reasoning-effort-slider-spark-duration,2.75s) linear infinite}
-      .dsh-codex-reasoning-effort-slider-particles{display:block;flex:0 0 50%;width:50%;height:26px}
+  `      .dsh-codex-reasoning-effort-slider-sparks-track{position:absolute;top:0;left:0;display:flex;max-width:none;will-change:transform;animation:dsh-codex-reasoning-effort-slider-sparkdrift var(--dsh-codex-reasoning-effort-slider-spark-duration,2.75s) linear infinite}
+      .dsh-codex-reasoning-effort-slider-particles{display:block;flex:none;max-width:none}
+      .dsh-codex-reasoning-effort-slider-popup.closed .dsh-codex-reasoning-effort-slider-sparks-track,
+      .dsh-codex-reasoning-effort-slider-popup[data-persistent=on] .dsh-codex-reasoning-effort-slider-sparks-track,
+      .dsh-codex-reasoning-effort-slider-pane.hidden .dsh-codex-reasoning-effort-slider-sparks-track{animation-play-state:paused}
       @keyframes dsh-codex-reasoning-effort-slider-sparkdrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}`,
 )
 
@@ -829,56 +839,21 @@ patch(
       }, [efforts.length, pane, present]);`,
   `      useEffect(() => {
         if (!present || pane !== 'effort') return;
-        let frame = 0, width = 248, drawnWidth = -1;
-        const rail = railRef.current, canvas = canvasRef.current, burst = burstRef.current, track = trackRef.current;
-        if (!rail || !canvas || !burst) return;
+        let frame = 0, bursting = false;
+        const burst = burstRef.current, track = trackRef.current;
+        if (!burst || !track) return;
         const bctx = burst.getContext('2d');
-        // 白点画一次进位图，漂移交给 CSS transform（合成线程），主线程忙时也不卡。
-        const sprites = [canvas];
-        if (track && track.children.length < 2) {
-          const twin = document.createElement('canvas');
-          twin.className = 'dsh-codex-reasoning-effort-slider-particles';
-          twin.setAttribute('aria-hidden', 'true');
-          track.appendChild(twin);
-        }
-        if (track && track.children[1]) sprites.push(track.children[1]);
-        const observer = new ResizeObserver(entries => {
-          width = entries[0].contentRect.width || 248;
-          rail.style.setProperty('--dsh-codex-reasoning-effort-slider-rail-width', \`\${width}px\`);
-        });
-        observer.observe(rail);
-        function paintDots(pixelWidth) {
-          for (const surface of sprites) {
-            surface.width = Math.round(pixelWidth * 2);
-            surface.height = 52;
-            const context = surface.getContext('2d');
-            context.clearRect(0, 0, surface.width, surface.height);
-            context.fillStyle = '#fff';
-            particleSeeds.forEach(([px, py], i) => {
-              const phase = i * 2.39;
-              const x = ((px / 346 * pixelWidth) % pixelWidth) * 2;
-              const y = (py + Math.cos(phase) * .55) * 26 / 36 * 2;
-              const radius = (i % 7 === 0 ? 2.1 : i % 4 === 0 ? 1.55 : 1.1) * 26 / 36;
-              context.globalAlpha = .62 + .26 * (.5 + .5 * Math.sin(phase * 1.1));
-              context.beginPath(); context.arc(x, y, radius * 2, 0, Math.PI * 2); context.fill();
-            });
-            context.globalAlpha = 1;
-          }
-          drawnWidth = pixelWidth;
-        }
+        const retime = normalSparkDrift(track);
         function draw(time) {
-          if (Math.abs(width - drawnWidth) > 0.5) paintDots(width);
           const current = latest.current;
           const m = motion.current;
           const effortSpeed = current.effort === 'low' ? 0.18 : current.effort === 'high' ? 0.45 : 0.3;
-          const speed = current.ultra ? (current.fast ? 1 : 0.65) : current.fast ? effortSpeed : 0.65;
           // 统一用 px/s：Ultra 单独 68（已定稿），Ultra+Fast 118 并带 1.2s easeOutBack 加速段——
           // 从 Ultra 的速度冲上去、轻微过冲再落定，肉眼能看出“由 Ultra 过渡而来”。
-          const fillWidth = 26 + (width - 26) * (current.position || 0);
           const targetPx = current.ultra
             ? (current.fast ? 118 : 68)
             : current.fast ? 120 * effortSpeed : 0;
-          if (m.changedAt === 0) { m.speed = targetPx; m.from = targetPx; m.target = targetPx; }
+          if (m.changedAt === 0) { m.speed = targetPx; m.from = targetPx; m.target = targetPx; m.changedAt = time || 1; }
           if (targetPx !== m.target) { m.from = m.speed; m.target = targetPx; m.changedAt = time; }
           const span = current.ultra ? 1200 : 600;
           const p = Math.min(1, Math.max(0, (time - m.changedAt) / span));
@@ -887,10 +862,11 @@ patch(
           const q = p - 1;
           const eased = accelerating ? 1 + c3 * q * q * q + c1 * q * q : p * p * (3 - 2 * p);
           m.speed = m.from + (m.target - m.from) * eased;
-          const seconds = m.speed > 0.5 ? fillWidth / m.speed : 2.75;
-          if (track) track.style.setProperty('--dsh-codex-reasoning-effort-slider-spark-duration', seconds.toFixed(2) + 's');
-          bctx.clearRect(0, 0, 144, 144);
-          if (current.open && m.burst && time - m.burst < 520) {
+          retime(m.speed);
+          const activeBurst = current.open && m.burst && time - m.burst < 520;
+          if (bursting || activeBurst) bctx.clearRect(0, 0, 144, 144);
+          bursting = activeBurst;
+          if (activeBurst) {
             const age = (time - m.burst) / 1000;
             for (let i = 0; i < 22; i++) {
               const angle = i * 2.399 + .18;
@@ -902,9 +878,8 @@ patch(
           }
           frame = requestAnimationFrame(draw);
         }
-        paintDots(width);
         frame = requestAnimationFrame(draw);
-        return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+        return () => { cancelAnimationFrame(frame); if (bursting) bctx.clearRect(0, 0, 144, 144); };
       }, [efforts.length, pane, present]);`,
 )
 
@@ -1232,5 +1207,13 @@ patch("opaque tooltip with native theme tokens", "background:var(--dsw-specific-
 patch("native team row spacing", "left:12px;right:12px;bottom:4px;height:36px;border-top:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--dsw-alias-label-primary)", "left:8px;right:8px;bottom:3px;height:34px;padding:0 4px;border-radius:var(--dsw-radius-md);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:400;line-height:20px;color:var(--dsw-alias-label-primary)")
 patch("native team row divider and full row pointer target", ".dsh-codex-reasoning-effort-slider-team-label{", ".dsh-codex-reasoning-effort-slider-team-row::before{content:'';position:absolute;top:-4px;left:4px;right:4px;height:1px;background:var(--dsw-alias-border-l2);pointer-events:none}\n      .dsh-codex-reasoning-effort-slider-team-row .dsh-codex-reasoning-effort-slider-team-switch{position:static;flex:none}\n      .dsh-codex-reasoning-effort-slider-team-switch::after{content:'';position:absolute;inset:0;border-radius:var(--dsw-radius-md)}\n      .dsh-codex-reasoning-effort-slider-team-row:has(.dsh-codex-reasoning-effort-slider-team-switch:not(:disabled)):hover{background:var(--dsw-alias-interactive-bg-hover)}\n      .dsh-codex-reasoning-effort-slider-team-label{")
 patch("native team switch row", "h(Switch,{label:t('team'),checked:", "h(Switch,{className:'dsh-codex-reasoning-effort-slider-team-switch',label:t('team'),checked:")
+addPersistentPicker(patch)
+// The dedicated two-way gesture controller replaces the vendor rail-only handlers.
+const startGesture = source.indexOf('      function ratioAt(event) {', source.indexOf('      }, [efforts.length, pane, present, activeRail]);'))
+const endGesture = source.indexOf('      function keyDown(event) {', startGesture)
+if (startGesture < 0 || endGesture <= startGesture) throw Error('slider gesture boundaries changed')
+patch('two-way pointer controller', source.slice(startGesture, endGesture), '')
+addEffortGradient(patch)
+patch('normal spark helpers', '    const particleSeeds =', normalSparks + '\n    const particleSeeds =')
 fs.writeFileSync(target, source, 'utf8')
 console.log('built ' + target + ' (' + String(Buffer.byteLength(source)) + ' bytes)')

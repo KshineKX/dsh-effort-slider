@@ -54,7 +54,7 @@ export function clientHarness({effort='max',defaultEffort='high',sessionsApi,sou
       else if(windowOnly)emit('pointerup',{...event(to),buttons:0});else getRail().onPointerUp({...event(to),buttons:0});
       await settle();
     },
-    get dragListeners(){return [...windowEvents.values()].reduce((n,set)=>n+set.size,0);
+    get dragListeners(){return [...windowEvents].reduce((n,[event,set])=>n+(event.startsWith('pointer') ? set.size : 0),0);
     },
     async key(key){await settle();const rail=nodes().find(n=>n.props.role==='slider');if(!rail)throw Error('Missing slider');rail.props.onKeyDown({key,preventDefault(){},stopPropagation(){}});await settle()},
     async tick(){for(const fn of [...timers.values()])await fn();await settle()},

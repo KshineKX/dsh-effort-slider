@@ -37,3 +37,5 @@ jobs:
         run: node test/client-behavior.test.mjs
       - name: ModuleLoader smoke test
         run: node test/client-load.test.mjs
+      - name: Combined slider and Persistent regression suite
+        run: npm test
