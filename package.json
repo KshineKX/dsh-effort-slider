@@ -1,6 +1,6 @@
 {
   "name": "dsh-effort-slider",
-  "version": "0.2.20",
+  "version": "0.2.29",
   "private": true,
   "description": "DSH 推理强度滑杆：模型原生档位、Max/Ultra 分档、按provider注入行为提示词及Fast开关；不增加额度或模型真实能力。",
   "type": "module",
@@ -19,7 +19,8 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./typert": "./typert.js"
   },
   "files": [
     "index.js",
@@ -36,7 +37,9 @@
     "HANDOFF.md",
     "CHANGELOG.md",
     "NOTICE.md",
-    "LICENSE"
+    "PROVENANCE.md",
+    "LICENSE",
+    "typert.js"
   ],
   "dsh": {
     "bundle": {
@@ -48,17 +51,29 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-model-selection",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives"
       ]
     }
   },
   "engines": {
-    "dsh": ">=0.2.0-rc.1 <0.3.0-0",
-    "node": ">=20"
+    "dsh": ">=0.3.0-rc.5 <=0.4.0-rc.2",
+    "node": ">=22.19.0"
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "check": "node --check index.js && node --check client.js && node --check tools/inspect-session.mjs && node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.5 <=0.4.0-rc.2"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-typert-protocol": {
+      "optional": true
+    }
   }
 }

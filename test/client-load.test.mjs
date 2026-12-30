@@ -4,6 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import {z} from 'zod'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const source = fs.readFileSync(path.join(here, '..', 'client.js'), 'utf8')
@@ -64,16 +65,20 @@ function loadBundle() {
   const mod = captured.factory((name) => {
     if (name === 'react') return React
     if (name === 'react-dom') return { createPortal: React.createPortal }
+    if (name === 'zod') return {z}
+    if (name === '@deepseek-ai/dsh-client-ui-primitives/client') return {Switch:'native-switch',Modal:'native-modal',Button:'native-button',Toast:'native-toast',IconAgentsOutlineRegular:'team-icon',IconWarningOutlineRegular:'warning-icon'}
     throw new Error('unexpected module ' + name)
   })
   return mod
 }
 
-test('client bundle mounts the model seat and registers the loopback sync', async () => {
+test('client bundle mounts the model seat and mounts native Remote', async () => {
   const mod = loadBundle()
   const registrations = []
   const effects = []
   const ctx = {
+    remote:{$mount:async()=>()=>{},effortSlider:{},agentTeams:{}},
+    inject(_names, fn){fn({remote:this.remote,effect(fn){return fn()}})},
     sessions: { subagentAddress() { return undefined; } },
     modelDirectories: { directoryFor() { return {}; } },
     effect(fn) {
@@ -99,6 +104,7 @@ test('client bundle mounts the model seat and registers the loopback sync', asyn
   assert.equal(registrations.length, 1)
   assert.equal(registrations[0].options.name, 'conversation.input.model')
   assert.equal(registrations[0].options.priority, -1)
+  assert.equal(registrations[0].options.children, undefined, 'do not redeclare native child slots')
   assert.equal(typeof registrations[0].options.inject, 'function')
   assert.equal(typeof registrations[0].component, 'function')
   assert.ok(effects.length >= 2, 'sessions and locale are bridged through ctx.effect')

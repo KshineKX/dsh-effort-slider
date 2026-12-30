@@ -1,7 +1,7 @@
 name: Check
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/**"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -12,12 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['20', '22', '24']
+        node: ['22.19.0', '24']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
       - name: Reproduce the committed bundle twice
         shell: pwsh
         run: |
@@ -28,7 +29,7 @@ jobs:
           node scripts/build-client.mjs
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
           if((Get-FileHash -Algorithm SHA256 -LiteralPath client.js).Hash -ne $before){throw 'Second build differs'}
-      - name: Host half (sections, gate, state file, loopback route)
+      - name: Host half (sections, gate, state file, Remote controller)
         run: node test/host.test.mjs
       - name: Bundle invariants (geometry, colours, fast mode, deferral)
         run: node test/client-static.test.mjs
