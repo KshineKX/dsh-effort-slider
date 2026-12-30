@@ -13,9 +13,9 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 ![历史滑杆动画预览](docs/preview.png)
 
-当前候选版本：0.2.29。兼容范围为 DSH 0.3.0-rc.5 至 0.4.0-rc.2；Windows Desktop 已实机验收安装、入口替换与弹层渲染（见 [docs/ACCEPTANCE-0.2.29.md](docs/ACCEPTANCE-0.2.29.md)）。截图来自早期版本，动画保留。
+当前候选版本：0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-rc.5 <=0.4.0-rc.2`；这不代表范围内每个版本和平台均已实测。作者报告的 Windows Desktop 0.4.0-rc.2 安装、入口与弹层检查及其未验证项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。截图来自早期版本，动画保留。
 
-[本仓库](https://github.com/code-new-bie/dsh-effort-slider)；测试请使用明确的候选提交，正式发布后再更新主分支安装源。
+项目目标仓库为 [KshineKX/dsh-effort-slider](https://github.com/KshineKX/dsh-effort-slider)。本候选由 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 提供，来源与作者见 [PROVENANCE.md](PROVENANCE.md)；在候选合入或发布前，目标仓库默认分支不一定包含本版本。
 
 ## 它是什么
 
@@ -61,17 +61,19 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 ## 安装
 
-要求 Node.js ≥ 22.19.0，DSH 0.3.0-rc.5 至 0.4.0-rc.2。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
+插件清单要求 Node.js ≥ 22.19.0，DSH 版本满足 `>=0.3.0-rc.5 <=0.4.0-rc.2`。DSH 自身可能要求更高的 Node 版本，以实际宿主要求为准。**0.3.0-rc.4 不满足此声明**；该候选也不包含旧版的 0.2.x 兼容范围。预发行版本依 SemVer 规则判定：例如 0.3.1-rc.1 不在这个范围内，不能把所有中间版本都当作兼容。声明范围是安装门槛，不是每个版本和平台的实测保证。
+
+升级前请备份旧插件和状态文件，并保留可回退版本。作者报告的已测环境及 Windows 拖动、键盘和真实推理等未测项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)；Mac 实际宿主适配另需验证。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
 
 **方式一：插件管理页（推荐）**
 
-DSH 侧栏 **Plugins → Add plugin**，粘贴仓库地址或本地目录路径，安装后重启 DSH。
+DSH 侧栏 **Plugins → Add plugin**，粘贴已核实的源码或本地目录路径，安装后重启 DSH。候选未发布前应核对具体提交及兼容范围；不要把目标仓库默认分支当成已包含本候选。
 
 **方式二：命令行**
 
 ```bat
-:: 从 GitHub（私有仓库需使用有权限的 GitHub 身份）
-"%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:code-new-bie/dsh-effort-slider
+:: 仅当目标仓库默认分支已包含所需版本时使用；否则请先核实候选来源
+"%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:KshineKX/dsh-effort-slider
 
 :: 或从本地目录
 "%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "link:<本仓库绝对路径>"

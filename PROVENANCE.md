@@ -39,3 +39,7 @@ vendor文件与远端0.2.18主分支076da69逐字节一致；本次保留该既�
 ## 0.2.21 适配
 
 保留 vendor 及 MIT 许可副本；新增 Native Remote 和控制器，无新增外部业务服务。客户端构建输入增加 lib/remote-contract.js。
+
+## PR #2 适配贡献记录
+
+[PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 由 [RuyNol](https://github.com/RuyNol) 提交，审阅基线为 `3543c0886e7bef83909185b8256a1589ab3b54ba`，候选头为 `0b525c7a4449b07672782c63a6af32a1224e29d8`。原 PR 含十个提交：前九个提交的 Git 作者为 [code-new-bie](https://github.com/code-new-bie)，涉及新版宿主适配、团队控件、滑杆交互和视觉修复；最后一项 rc.2 适配提交的 Git 作者为 RuyNol。原提交、提交者与 Git 作者记录应保留；本记录不推断两个账户是否属于同一人。原有上游来源、MIT 许可和署名继续保留。
