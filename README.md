@@ -1,13 +1,13 @@
 # dsh-effort-slider
 
-> **0.2.30 开发者预览版。** 基于 PR #2 的宿主适配，接入实验性的 [持续模式](docs/PERSISTENT.md) 和滑块交互。插件作者与来源见 [PROVENANCE.md](PROVENANCE.md)。原 PR 的验收不涵盖本次整合。
+> **0.2.32 开发者预览版。** 基于 PR #2 的宿主适配，接入实验性的 [持续模式](docs/PERSISTENT.md) 和滑块交互。插件作者与来源见 [PROVENANCE.md](PROVENANCE.md)。原 PR 的验收不涵盖本次整合。
 >
 > 空闲会话点击 ∞ 或拖到右端按住约 1 秒。开启后锁定档位，暂停 Ultra 提示，Fast 可独立切换。等待不代表完成：到期后可自动唤醒复查，真正结束后恢复原档；等待中再次点击会中止等待及本轮。首次 complete 可跳过复核，验收证据仍需自行检查。
 
 DSH（DeepSeek Harness）composer 里的 **Codex 质感推理强度滑杆**。UI 基于 MIT 许可的
 [DSH-Codex-reasoning-effort-slider](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider)
-（作者 Nachoneko_miao，1:1 复刻 Codex 桌面版滑块）——本仓库在原 UI 基础上接了「**最右档
-Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统提示词追加一段行为指导（DeepSeek 使用「预算无上限」，其他路由使用中立文案），切到其他档位时在当前回合结束后解除。
+（作者 Nachoneko_miao，以 Codex 桌面版滑块为灵感）——本仓库在原 UI 基础上接了「**最右档
+Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统提示词追加一段行为指导（DeepSeek 使用「预算无上限」，其他路由使用中立文案），切到其他档位后解除。
 
 > 这不是给模型加额度。它只改变模型的行为倾向；真实计费仍按 token 用量计算，消耗可能上涨，幅度取决于模型和任务；本项目未做统一增幅基准。详见下面的「风险」。
 >
@@ -15,19 +15,25 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 > 打开后按会话注入一段「快速模式」提示词（速度优先、少发散、少重复验证），不改变模型速度或单价，但可能改变实际 token 消耗；这是本仓库相对上游的语义改动之一。另外修正了上游滑轨的填充算法：最右档现在
 > 会填满整条滑轨，不再在手柄后面留半格灰色。
 
-![历史滑杆动画预览](docs/preview.png)
+![滑杆与持续模式动画示意](docs/preview-2026.gif)
 
-当前版本为 0.2.30；PR 基线版本为 0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-rc.5 <=0.4.0-rc.2`；这不代表范围内每个版本和平台均已实测。作者报告的 Windows Desktop 0.4.0-rc.2 安装、入口与弹层检查及其未验证项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。截图来自早期版本，动画保留。
+[查看静态图](docs/preview-2026.png)
 
-项目目标仓库为 [KshineKX/dsh-effort-slider](https://github.com/KshineKX/dsh-effort-slider)。本版宿主基线由 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 提供，来源与作者见 [PROVENANCE.md](PROVENANCE.md)。
+*预览动画根据隔离界面重绘并模拟粒子循环，并非实机操作录屏；模型名称 `DeepSeek-V4.1-Flash` 仅用于展示，实际可选模型和档位由你的 DSH 配置决定。*
+
+[下载 0.2.32 开发者预览包](https://github.com/KshineKX/dsh-effort-slider/releases/download/v0.2.32/dsh-effort-slider-0.2.32.zip) · [版本与历史下载](https://github.com/KshineKX/dsh-effort-slider/releases)
+
+当前版本为 0.2.32；PR 宿主适配基线为 0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-rc.5 <=0.4.0-rc.2`；这不代表范围内每个版本和平台均已实测。作者报告的 Windows Desktop 0.4.0-rc.2 安装、入口与弹层检查及其未验证项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。界面动画为重绘示意，实际功能与限制以本文为准。
+
+项目仓库：[KshineKX/dsh-effort-slider](https://github.com/KshineKX/dsh-effort-slider) · 问题反馈：[GitHub Issues](https://github.com/KshineKX/dsh-effort-slider/issues)。本版宿主基线由 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 提供，来源与作者见 [PROVENANCE.md](PROVENANCE.md)。请勿在公开反馈中包含密钥、私人会话或其他敏感资料。
 
 ## 它是什么
 
-- 输入栏仅保留原有的模型＋思考强度滑动组件。点击后直接打开滑杆面板，点击面板中的模型名切换模型。滑杆保留模型名、当前档位、`Fast` 电流开关、重置、圆点滑杆、
-  粒子/流光/Ultra 爆发动画。面板底部集成 DSH 原生 Switch「智能体团队协作」，调用官方 Team Remote、读取宿主 projection，并在支持的宿主保存新会话默认值。开启后在原有模型入口内显示团队图标。没有重复的推理等级或第二个模型入口。
-- **拖动是连续跟手的**：按住手柄时取消过渡动画，手柄和填充 1:1 跟随指针；松手才计算最近的档位，
-  用 180ms 曲线吸附过去再提交；键盘操作仍是逐档跳。
+- 输入栏仅保留原有的模型＋思考强度滑动组件。点击后直接打开滑杆面板，点击面板中的模型名切换模型。滑杆保留模型名、当前档位、`Fast` 闪电开关、重置、滑杆、
+  粒子、连续渐变与持续模式按钮。面板底部集成 DSH 原生 Switch「智能体团队协作」，调用官方 Team Remote、读取宿主 projection，并在支持的宿主保存新会话默认值。开启后在原有模型入口内显示团队图标。没有重复的推理等级或第二个模型入口。
+- **拖动是连续跟手的**：按住手柄时手柄与填充跟随指针，松手后吸附到最近档位并提交；键盘可逐档操作。
 - 移除固定白色档位圆点，保留流动粒子、渐变和档位吸附。
+- **持续模式**：空闲时点击或长按 `∞` 启用；同一任务可以继续处理、等待并在计时到达或收到引导后复查。等待不等于完成，结束后恢复原档；完整限制与使用方法见 [持续模式说明](docs/PERSISTENT.md)。
 - **档位 = 模型真实档位 + 一个 UI 合成档**：
   - DeepSeek 路由：模型公布 `off / low / high / max`，面板显示 **Off / Low / High / Max / Ultra** 五档；
   - 其它路由：保留适配器返回的全部原生 ID、名称与顺序，包括 `none`、`minimal`、原生 `ultra` 和未知档位；有 `max` 才追加合成档。已有原生 `ultra` 时，合成档显示为 **Max + Ultra prompt**，不会覆盖原生 Ultra。
@@ -47,6 +53,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 | 点滑杆面板中的模型名 | 进入模型切换面板（共享 DSH 原生 ModelDirectory） |
 | 智能体团队协作 | 仅根会话显示，使用官方 Team 服务；已有对话关闭时需确认，受宿主状态及权限约束。 |
 | `Fast` 闪电开关 | 打开后注入「快速模式」提示词（速度优先、少发散、少重复验证），可与任意档位组合 |
+| `∞` 持续模式 | 在空闲会话启用，可在单次任务中继续工作或按条件等待；等待可自动唤醒，结束后恢复之前的档位 |
 | 回合进行中改档 | 记住完整的模型选择与提示词开关意图，等回合结束提交；宿主再检查运行状态 |
 | 从 `/model` 命令改档 | 按已确认选择对账，不匹配自动解除；不自动开启合成 Ultra。对同一已选 `max` 的原生无变化操作无法区分，使用滑杆的纯 Max 解除 |
 
@@ -69,21 +76,35 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 升级前请备份旧插件和状态文件，并保留可回退版本。作者报告的已测环境及 Windows 拖动、键盘和真实推理等未测项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)；Mac 实际宿主适配另需验证。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
 
-**方式一：插件管理页（推荐）**
+**方式一：插件管理页**
 
-DSH 侧栏 **Plugins → Add plugin**，粘贴已核实的源码或本地目录路径，安装后重启 DSH。安装前请核对具体版本及宿主兼容范围。
+从目标仓库安装时，在 DSH 侧栏选择 **Plugins → Add plugin**，输入 `github:KshineKX/dsh-effort-slider` 并安装；请先确认默认分支包含所需版本。安装后按 DSH 提示启用或重启。也可在 DSH CLI 可用时使用：
 
-**方式二：命令行**
-
-```bat
-:: 从目标仓库安装前，请确认默认分支包含所需版本
-"%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:KshineKX/dsh-effort-slider
-
-:: 或从本地目录
-"%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "link:<本仓库绝对路径>"
+```sh
+dsh plugin --profile desktop add github:KshineKX/dsh-effort-slider
 ```
 
-再把这个 id 加进 `~/.dsh/profiles/desktop/package.json` 的 `dsh.profile.bundles`，重启。
+**方式二：本地目录（ZIP 解压件或本地源码）**
+
+`link:` 使用目录本身的依赖，不会自动为该目录准备依赖。请先将 ZIP 解压到一个长期保留的目录，确认目录中有 `package-lock.json`，在此目录打开终端并按锁文件准备生产依赖：
+
+```sh
+npm ci --omit=dev --ignore-scripts
+```
+
+此步骤需要 Node.js、npm 与本包的 `package-lock.json`，可能访问 npm 注册表；请使用可信网络。不含锁文件的来源请先取得完整的源码或发行包。安装过程不要删除或移动被链接的目录。之后在插件管理页添加该本地目录，或在 DSH CLI 可用的终端中运行（将路径替换为解压目录）：
+
+```sh
+dsh plugin --profile desktop add "link:<插件目录的绝对路径>"
+```
+
+Windows 安装版也可使用以下命令（请根据实际安装位置调整）：
+
+```bat
+"%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "link:<插件目录的绝对路径>"
+```
+
+`dsh plugin ... add` 会在安装成功且兼容时尝试将组合包加入所选 profile；请在插件页核对它已启用并按提示重启。不要在命令成功后重复添加 `dsh.profile.bundles` 条目。若依赖准备或启用失败，请保留报错并检查宿主版本，不要强制绕过兼容限制。
 
 ## 原生团队集成边界
 
@@ -120,38 +141,12 @@ Remote、会话 projection、原生 Switch 与 Modal。rc.1 暴露了可热写�
 
 ## 相对上游的改动
 
-基于 `bakabaicai/DSH-Codex-reasoning-effort-slider`（MIT），视觉保持 1:1，只做这几件事：
+本项目保留 [Nachoneko_miao 的滑杆 UI 基座](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider)及其 MIT 署名，并结合其他社区贡献实现：
 
-1. **滑轨几何**：上游的 30px 手柄骑在 26px 滑轨上，上下各突出 2px；填充还只到手柄圆心，
-   最右档会露出半格灰。本仓库把**手柄改为 26px 与滑轨同高、完整落在滑轨内**，填充一直填到
-   手柄右缘。
-2. **实体手柄**：手柄改用显式白色渐变（`#fff → #eef0f3`）+ 1px 描边 + 投影，不再用主题的
-   `--dsw-alias-bg-layer-2`——有些皮肤（如大黑塔）把这个 token 定义成半透明，会透出下面的填充。
-   悬停/按下不再放大（避免再次超出滑轨），改用 3px 白色光环做反馈。
-3. **填充两端始终圆角**：上游只在最右档靠不可见手柄掩盖方角，现在无论哪一档都是 16px 圆角，
-   不会出现「只有 Ultra 才圆润」。
-4. **拖动跟手、松手吸附**：按住时手柄/填充 1:1 跟随指针，松手才吸附最近档并提交。
-5. **工具提示（Tooltip）不透明**：Fast 与「重置为默认」的说明气泡原来也用
-   `--dsw-alias-bg-layer-2`（大黑塔把它设为透明），文字会浮在页面内容上；现在改用不透明菜单面
-   + 细边框 + 阴影，两个气泡都清晰可读。
-6. **档位配色**：Low 绿色、High 蓝色、Max 琥珀色（`#fbbf24 → #f97316`）、Ultra 紫色；滑杆填充和
-   面板档位标题都由轨道的 `data-effort` 驱动，和主题无关。
-7. **粒子流动**：白点漂移速度按档位/开关叠加：Low+Fast 约 `21.6 px/s`，High+Fast 约 `54 px/s`，
-   Max `68 px/s`（不点 Fast 也会动），Max+Fast `95 px/s`，Ultra `68 px/s`，Ultra+Fast `118 px/s`
-   （带 1.2 秒加速段）。白点位图绘制后由 CSS transform 驱动漂移，旨在减少持续重绘；尚未测量帧率。
-8. **Fast 变有用**：注入「快速模式」提示词（见下），不再只是视觉动画。
-9. **Host 联动**：0.2.21 使用宿主鉴权的 `effortSlider/read`、`effortSlider/write` Remote；删除自定义 HTTP 路由。
-10. **重置真的会关掉快速模式**：上游的 Fast 只是装饰，reset 只翻转本地状态；本仓库的 Fast 是真实
-    注入，所以 reset 同时向 Host 发送 `fast: false`；写入失败会回滚显示并提示，不会出现「界面关了、
-    Host 还开着」。
-11. **回合进行中改档会排队到回合结束**：用 `sessions.binding(id).session.getSnapshot().running`
-    判断真实运行状态（DSH 0.2.x 没有 `turnOf/isRunning` 这类方法），队列保存**完整选择**
-    （provider/model/effort），回合结束后补交；排队期间保留所选档位预览，关闭滑杆面板不丢弃队列。若之后通过 /model 修改选择，则以新选择为准。
-12. 预览与自检：`scripts/build-client.mjs` 可重复产出 bundle，测试里锁定滑轨几何、实体手柄、
-    工具提示不透明、档位配色、合成层粒子、拖动逻辑、reset/排队行为（含 VM 组件回调测试）。
-13. **Max / Ultra 拆档 + provider 门控（0.2.19 历史行为）**：DeepSeek 路由在原生四档之上合成一个 Ultra
-    档（wire 仍是 `max`，只多一段提示词注入），并保留不带注入的纯 Max；Host gate 按
-    `modelSelection.provider` 只对 DeepSeek 路由注入，非 DeepSeek 模型滑到 max 不会收到假前提。
+- 保留宿主原生模型和档位，在有 Max 的模型后增加独立的 Ultra 提示词档位。
+- Fast 从视觉开关扩展为会话级提示词；重置会同步关闭 Fast 和 Ultra 提示。
+- 使用宿主鉴权的 Remote 同步状态，回合运行中排队改档；模型切换和团队开关使用宿主服务。
+- 增加实验性持续模式、粒子动效及长按/反拖手势。实现和原始作者、许可的详细记录见 [PROVENANCE.md](PROVENANCE.md) 与 [NOTICE.md](NOTICE.md)。
 
 快速模式的注入文本（可配置）：
 
@@ -212,7 +207,9 @@ system/message events: 12   with injection: 5
 "%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop remove dsh-effort-slider
 ```
 
-再从 `dsh.profile.bundles` 移除，重启。状态文件 `~/.dsh/effort-slider.json` 可保留；删除会清除插件记录。升级前备份原插件目录和该文件；回退时退出 DSH、恢复旧目录并重启，默认保留当前状态。0.2.21 状态版本为 3；升级时旧的未绑定 Ultra 自动失效，Fast 保留。
+按 DSH 提示核对组合包已从 profile 移除，再重启。状态文件 `~/.dsh/effort-slider.json` 可保留；删除会清除插件记录。升级前请在退出 DSH 后备份原插件、profile 配置及该状态文件，并保留旧版匹配的宿主。升级至 0.2.21 及以上时，无法绑定模型的旧 Ultra 记录会失效，Fast 保留；后续写入可能将状态保存为版本 3。
+
+回退到 0.2.20 等旧版时，先退出 DSH 并另存当前配置与状态，再成对恢复升级前的旧插件、profile 和状态备份，使用与旧版兼容的宿主启动。旧版读取版本 3 状态时不会保留 provider/model 绑定；直接沿用新版状态可能改变 Ultra 的作用范围。若没有升级前备份，请先保留现有文件并核对实际状态，勿假定旧选择可安全恢复。
 
 ## 开发
 

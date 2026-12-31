@@ -1,4 +1,4 @@
-# HANDOFF · dsh-effort-slider 0.2.30
+# HANDOFF · dsh-effort-slider 0.2.32
 
 ## 组合说明
 
