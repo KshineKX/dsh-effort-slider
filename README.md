@@ -1,47 +1,31 @@
-# dsh-effort-slider
+# DSH Effort Slider
 
-> **0.2.32 开发者预览版。** 基于 PR #2 的宿主适配，接入实验性的 [持续模式](docs/PERSISTENT.md) 和滑块交互。插件作者与来源见 [PROVENANCE.md](PROVENANCE.md)。原 PR 的验收不涵盖本次整合。
->
-> 空闲会话点击 ∞ 或拖到右端按住约 1 秒。开启后锁定档位，暂停 Ultra 提示，Fast 可独立切换。等待不代表完成：到期后可自动唤醒复查，真正结束后恢复原档；等待中再次点击会中止等待及本轮。首次 complete 可跳过复核，验收证据仍需自行检查。
+**把 Codex 风格的推理滑块带进 DeepSeek Harness，再加上一条会随手变色的滑轨。** 点击输入框里的模型名就能打开面板。拖动时，手柄、颜色和粒子跟着走，松手后吸附到最近的档位。要换模型，点面板里的模型名即可。
 
-DSH（DeepSeek Harness）composer 里的 **Codex 质感推理强度滑杆**。UI 基于 MIT 许可的
-[DSH-Codex-reasoning-effort-slider](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider)
-（作者 Nachoneko_miao，以 Codex 桌面版滑块为灵感）——本仓库在原 UI 基础上接了「**最右档
-Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统提示词追加一段行为指导（DeepSeek 使用「预算无上限」，其他路由使用中立文案），切到其他档位后解除。
+- **滑轨随档位变色。** 低档是绿，高档转蓝，Max 是琥珀色，Ultra 是紫色。中间的颜色随拖动平滑过渡。
+- **新版 DSH 适配，沿用原生团队开关。** 这个版本在原有滑块上合入了 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2)，保留新版宿主适配与交互修复。打开智能体团队协作后，模型入口会显示团队图标，团队能力仍由 DSH 管理。
+- **长任务可以用 ∞ 持续模式。** 空闲时点 ∞，或把滑钮拖到 ∞ 中心并继续按住约一秒。当前任务可以继续处理，也可以先等待，到了时间再唤醒复查。等待期间档位锁定，任务结束后恢复开启前的档位。目前是实验功能，请自行核对任务结果。[持续模式说明](docs/PERSISTENT.md)
 
-> 这不是给模型加额度。它只改变模型的行为倾向；真实计费仍按 token 用量计算，消耗可能上涨，幅度取决于模型和任务；本项目未做统一增幅基准。详见下面的「风险」。
->
-> Codex 原版有 `Fast` 装饰开关（原 README 注明无实际作用）。本插件把它**做成有实际作用**：
-> 打开后按会话注入一段「快速模式」提示词（速度优先、少发散、少重复验证），不改变模型速度或单价，但可能改变实际 token 消耗；这是本仓库相对上游的语义改动之一。另外修正了上游滑轨的填充算法：最右档现在
-> 会填满整条滑轨，不再在手柄后面留半格灰色。
+![实际拖动调档、开启和退出持续模式](docs/preview-2026.gif)
 
-![滑杆与持续模式动画示意](docs/preview-2026.gif)
+*录自隔离的 DSH 0.4.0-rc.2 Web 环境。离线脚本使用 `DeepSeek-V4.1-Flash` 作为演示名称，录制时未调用真实模型。* [查看静态图](docs/preview-2026.png)
 
-[查看静态图](docs/preview-2026.png)
+**0.2.32 开发者预览版** · [下载 ZIP](https://github.com/KshineKX/dsh-effort-slider/releases/download/v0.2.32/dsh-effort-slider-0.2.32.zip) · [历史版本](https://github.com/KshineKX/dsh-effort-slider/releases) · [反馈问题](https://github.com/KshineKX/dsh-effort-slider/issues)
 
-*预览动画根据隔离界面重绘并模拟粒子循环，并非实机操作录屏；模型名称 `DeepSeek-V4.1-Flash` 仅用于展示，实际可选模型和档位由你的 DSH 配置决定。*
+## 沿用的 Fast 和 Ultra
 
-[下载 0.2.32 开发者预览包](https://github.com/KshineKX/dsh-effort-slider/releases/download/v0.2.32/dsh-effort-slider-0.2.32.zip) · [版本与历史下载](https://github.com/KshineKX/dsh-effort-slider/releases)
+- **⚡ Fast** 给当前会话加一段「尽快交付、少发散、保留关键自检」的系统提示词。可以和任意档位一起开，也可以在持续模式中单独切换。
+- **Ultra** 用模型原生 Max 档，再加一段鼓励充分推理和验证的系统提示词。想用原生 Max，选左边的 Max 即可。持续模式运行时会暂停 Ultra 提示。
+- 两者都通过提示词改变模型的工作倾向。模型档位、服务速度和单价由模型与服务商决定，实际 token 消耗仍随任务变化。
 
-当前版本为 0.2.32；PR 宿主适配基线为 0.2.29。插件清单声明的 DSH 版本范围是 `>=0.3.0-rc.5 <=0.4.0-rc.2`；这不代表范围内每个版本和平台均已实测。作者报告的 Windows Desktop 0.4.0-rc.2 安装、入口与弹层检查及其未验证项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。界面动画为重绘示意，实际功能与限制以本文为准。
+滑块 UI 基于 Nachoneko_miao 的 MIT 开源项目。感谢 RuyNol 提交 PR #2，也感谢 code-new-bie 与 RuyNol 的适配、控件和交互贡献。十个原始提交、完整署名和许可均已保留。[滑块 UI 上游](https://github.com/bakabaicai/DSH-Codex-reasoning-effort-slider) · [贡献与来源](PROVENANCE.md) · [许可声明](NOTICE.md)
 
-项目仓库：[KshineKX/dsh-effort-slider](https://github.com/KshineKX/dsh-effort-slider) · 问题反馈：[GitHub Issues](https://github.com/KshineKX/dsh-effort-slider/issues)。本版宿主基线由 [PR #2](https://github.com/KshineKX/dsh-effort-slider/pull/2) 提供，来源与作者见 [PROVENANCE.md](PROVENANCE.md)。请勿在公开反馈中包含密钥、私人会话或其他敏感资料。
+## 档位与交互
 
-## 它是什么
-
-- 输入栏仅保留原有的模型＋思考强度滑动组件。点击后直接打开滑杆面板，点击面板中的模型名切换模型。滑杆保留模型名、当前档位、`Fast` 闪电开关、重置、滑杆、
-  粒子、连续渐变与持续模式按钮。面板底部集成 DSH 原生 Switch「智能体团队协作」，调用官方 Team Remote、读取宿主 projection，并在支持的宿主保存新会话默认值。开启后在原有模型入口内显示团队图标。没有重复的推理等级或第二个模型入口。
-- **拖动是连续跟手的**：按住手柄时手柄与填充跟随指针，松手后吸附到最近档位并提交；键盘可逐档操作。
-- 移除固定白色档位圆点，保留流动粒子、渐变和档位吸附。
-- **持续模式**：空闲时点击或长按 `∞` 启用；同一任务可以继续处理、等待并在计时到达或收到引导后复查。等待不等于完成，结束后恢复原档；完整限制与使用方法见 [持续模式说明](docs/PERSISTENT.md)。
-- **档位 = 模型真实档位 + 一个 UI 合成档**：
-  - DeepSeek 路由：模型公布 `off / low / high / max`，面板显示 **Off / Low / High / Max / Ultra** 五档；
-  - 其它路由：保留适配器返回的全部原生 ID、名称与顺序，包括 `none`、`minimal`、原生 `ultra` 和未知档位；有 `max` 才追加合成档。已有原生 `ultra` 时，合成档显示为 **Max + Ultra prompt**，不会覆盖原生 Ultra。
-  - **Ultra 不是官方档位**：它与 `Max` 的 wire 值相同（都是 `max`，DeepSeek 官方没有更高的真档位），
-    唯一区别是 Ultra 会让 Host 注入提示词；`Max` 则不带任何注入，并且有自己的琥珀色和粒子速度。
-  - **注入文案按 provider 选**：DeepSeek 路由（`deepseek-official` / `deepseek-account`）用「预算无上限」
-    原文；OpenAI / Claude 等其余路由用厂商中立文案（「预算充足；优先把任务做完整做对，不要为省步数
-    跳过验证」），不会把「我们是 DeepSeek」这种假前提发给别的厂商。离开合成 Ultra 或切换模型会解除；宿主按捕获的 provider/model/effort 精确匹配，非匹配请求不注入。
+- 用鼠标拖动滑块，或用键盘逐档切换。输入栏沿用同一个模型入口，面板内也可以重置为模型默认档位。
+- 以 DeepSeek 路由为例，原生是 Off / Low / High / Max，插件在 Max 后追加 Ultra。其他路由沿用各自公布的档位和顺序，有 Max 才追加合成档。模型已经有原生 Ultra 时，附加项显示为 **Max + Ultra prompt**。
+- 合成 Ultra 的文案按路由选择。DeepSeek 官方和账号路由使用「预算无上限」的提示语，其余路由使用厂商中立文案。离开合成 Ultra 或切换模型会解除注入。
+- 持续模式下，等待和完成是两个状态。等待中再次点击 ∞ 可取消等待及本轮；首次有效的完成信号可能跳过自动复查，模型给出的证据仍需要人工核对。[持续模式说明](docs/PERSISTENT.md)
 
 ## 行为
 
@@ -66,7 +50,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 > **这不是官方承诺**：DeepSeek 官方只定义了 `low / high / max` 三档实际推理强度（`max` 与请求别名
 > `ultra` 映射到同一个值），没有任何「预算无上限」的语义。这句话是社区从 DSH 仓库
 > `docs/testing.md` 的贡献者测试政策（"我们是 DeepSeek，不要吝惜真实 API 测试"）改写出来的提示词梗，
-> 实际效果是行为暗示，不是额度或能力增强；实测通常会提高 token 消耗，请配合外部上限使用。
+> 实际效果来自模型对提示词的响应，token 消耗可能上涨，请配合外部上限使用。
 
 注入位置：`systemPrompt.section`，order `10250`（紧跟 `deployment:persona-suffix`）。
 
@@ -74,7 +58,7 @@ Ultra = 火力全开**」的 Host 注入：拉到最右时按 provider 向系统
 
 插件清单要求 Node.js ≥ 22.19.0，DSH 版本满足 `>=0.3.0-rc.5 <=0.4.0-rc.2`。DSH 自身可能要求更高的 Node 版本，以实际宿主要求为准。**0.3.0-rc.4 不满足此声明**；本版本也不包含旧版的 0.2.x 兼容范围。标准 SemVer 默认规则会排除 0.3.1-rc.1。实际 DSH 0.4.0-rc.2 的 dsh-app-boot 使用 includePrerelease=true，模拟此版本时通过范围判定。这里只在 0.4.0-rc.2 实跑本次组合。声明范围是安装门槛，不是每个版本和平台的实测保证。
 
-升级前请备份旧插件和状态文件，并保留可回退版本。作者报告的已测环境及 Windows 拖动、键盘和真实推理等未测项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)；Mac 实际宿主适配另需验证。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
+升级前请备份旧插件和状态文件，并保留可回退版本。作者报告的已测环境及 Windows 拖动、键盘和真实推理等未测项见 [候选验收记录](docs/ACCEPTANCE-0.2.29.md)。本版在 Mac 的 0.4.0-rc.2 隔离 Web 环境录制预览。源码即产物（`client.js` 已提交）；改 `vendor/` 或构建脚本后跑 `node scripts/build-client.mjs` 重新生成。
 
 **方式一：插件管理页**
 

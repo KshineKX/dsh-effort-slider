@@ -27,7 +27,7 @@
 
 RorschachXR/dsh-full-throttle仅作历史参考，交接声明未复制其无明确许可证的代码；本次未重新做逐行来源鉴定，不把该项目列为已获许可依赖。
 
-根LICENSE为MIT，版权行为dsh-effort-slider contributors；第三方版权行仍分别保留。docs/preview-2026.png 及其动画版 docs/preview-2026.gif 根据隔离 Web 界面生成并重绘，用于界面示意，并非真实模型对话或操作录屏。DeepSeek Harness是外部宿主，需要用户独立安装。
+根LICENSE为MIT，版权行为dsh-effort-slider contributors；第三方版权行仍分别保留。docs/preview-2026.gif 和静态图 docs/preview-2026.png 来自 macOS 上 DSH 0.4.0-rc.2 隔离 Web 界面的实录，通过浏览器指针操作驱动插件并裁切画面。演示模型名来自本地脚本，未连接模型服务。DeepSeek Harness是外部宿主，需要用户独立安装。
 
 本记录随主分支文档更新；既有v0.2.18标签与ZIP不被替换，其中已包含LICENSE、NOTICE及两份上游MIT许可全文。
 
